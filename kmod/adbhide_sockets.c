@@ -102,17 +102,33 @@ struct stat_data {
 static int vfs_statx_entry(struct kretprobe_instance *ri, struct pt_regs *regs)
 {
 	struct stat_data *d = (struct stat_data *)ri->data;
+#if LINUX_VERSION_CODE < KERNEL_VERSION(5, 19, 0)
+	/* 5.15: vfs_statx(dfd, const char __user *filename, ...) and vfs_getattr
+	 * is what it calls with a kernel path, so probe that instead. */
+	struct path *path = (struct path *)regs_get_kernel_argument(regs, 0);
+#else
 	struct filename *fn = (struct filename *)regs_get_kernel_argument(regs, 1);
+#endif
 
 	d->hit = false;
 	if (!adbhide_target_count())
 		return 0;
 	if (!adbhide_uid_is_target(adbhide_uid_now()))
 		return 0;
+#if LINUX_VERSION_CODE < KERNEL_VERSION(5, 19, 0)
+	if (!path || !path->dentry || !path->dentry->d_parent)
+		return 0;
+	if (!name_is(path->dentry->d_name.name, path->dentry->d_name.len, "adbd"))
+		return 0;
+	if (!name_is(path->dentry->d_parent->d_name.name,
+		     path->dentry->d_parent->d_name.len, "socket"))
+		return 0;
+#else
 	if (!fn || IS_ERR(fn) || !fn->name)
 		return 0;
 	if (strcmp(fn->name, "/dev/socket/adbd"))
 		return 0;
+#endif
 	d->hit = true;
 	return 0;
 }
@@ -129,7 +145,11 @@ static int vfs_statx_ret(struct kretprobe_instance *ri, struct pt_regs *regs)
 }
 
 static struct kretprobe vfs_statx_krp = {
+#if LINUX_VERSION_CODE < KERNEL_VERSION(5, 19, 0)
+	.kp.symbol_name = "vfs_getattr",
+#else
 	.kp.symbol_name = "vfs_statx",
+#endif
 	.entry_handler = vfs_statx_entry,
 	.handler = vfs_statx_ret,
 	.data_size = sizeof(struct stat_data),
