@@ -2,6 +2,8 @@
 
 [简体中文](README.md) | [English](README.en.md)
 
+> If the module does not work, please attach your root manager log when reporting.
+
 Three modules: a manager (an LSPosed module), a kernel module and a Zygisk module.
 
 1. **Manager (LSPosed) layer**: rewrites the developer options, USB debugging and wireless debugging values that apps read into "disabled", system-wide (the spoofing can be switched on and off). If the manager is not installed, or injection fails during boot, the kernel module and the Zygisk module stop working with it.
