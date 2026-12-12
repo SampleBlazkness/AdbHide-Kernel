@@ -93,5 +93,8 @@ void adbhide_vma_exit(void);
 int adbhide_props_init(void);
 void adbhide_props_exit(void);
 int adbhide_redirect_active(void);
+const char *adbhide_stat_hook(void);
+const char *adbhide_getdents_hook(void);
+void adbhide_props_stats(unsigned int *blobs, unsigned int *patched, unsigned int *expected);
 
 #endif

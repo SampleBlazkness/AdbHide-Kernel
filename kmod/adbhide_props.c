@@ -69,6 +69,13 @@ static const struct ab_key keys_sys[] = {
 	{ "service.adb.root", "0" },
 };
 
+/* Android 12+ keeps persist.* in its own context; without this the property
+ * still reads "adb" inside a target's child processes (getprop), and the
+ * detector sees libc=mtp vs getprop=adb. */
+static const struct ab_key keys_persist[] = {
+	{ "persist.sys.usb.config", "mtp" },
+};
+
 static const struct ab_key keys_init[] = {
 	{ "init.svc.adbd", "stopped" },
 };
@@ -80,6 +87,7 @@ static const struct ab_key keys_usbcfg[] = {
 static const struct ab_spec g_specs[] = {
 	{ "u:object_r:usb_control_prop:s0", keys_usb, ARRAY_SIZE(keys_usb) },
 	{ "u:object_r:system_prop:s0", keys_sys, ARRAY_SIZE(keys_sys) },
+	{ "u:object_r:persist_prop:s0", keys_persist, ARRAY_SIZE(keys_persist) },
 	{ "u:object_r:init_service_status_prop:s0", keys_init, ARRAY_SIZE(keys_init) },
 	{ "u:object_r:usb_config_prop:s0", keys_usbcfg, ARRAY_SIZE(keys_usbcfg) },
 };
@@ -89,6 +97,8 @@ static const struct ab_spec g_specs[] = {
 struct ab_blob {
 	struct kref ref;
 	size_t len;
+	unsigned int patched;
+	unsigned int expected;
 	u8 data[];
 };
 
@@ -186,7 +196,7 @@ static void blob_release(struct kref *ref)
 {
 	struct ab_blob *b = container_of(ref, struct ab_blob, ref);
 
-	kfree(b);
+	kvfree(b);
 }
 
 static ssize_t read_prop_file(struct file *f, u8 *dst, size_t cap)
@@ -231,7 +241,7 @@ static struct ab_blob *load_prop_blob(const struct ab_spec *spec)
 	if (IS_ERR(f))
 		return ERR_CAST(f);
 
-	b = kzalloc(sizeof(*b) + cap, GFP_KERNEL);
+	b = kvzalloc(sizeof(*b) + cap, GFP_KERNEL);
 	if (!b) {
 		filp_close(f, NULL);
 		return ERR_PTR(-ENOMEM);
@@ -241,16 +251,19 @@ static struct ab_blob *load_prop_blob(const struct ab_spec *spec)
 	n = read_prop_file(f, b->data, cap);
 	filp_close(f, NULL);
 	if (n <= 0) {
-		kfree(b);
+		kvfree(b);
 		return ERR_PTR(n ? (long)n : -EIO);
 	}
 	b->len = n;
+	b->patched = 0;
+	b->expected = spec->nkeys;
 
 	for (i = 0; i < spec->nkeys; i++) {
 		if (patch_value(b->data, b->len, spec->keys[i].name,
 				spec->keys[i].value))
 			hit++;
 	}
+	b->patched = hit;
 	pr_info("adbhide_kmod: %s: %zu bytes, %u/%u keys patched\n",
 		spec->file, b->len, hit, spec->nkeys);
 	return b;
@@ -539,4 +552,24 @@ void adbhide_props_exit(void)
 int adbhide_redirect_active(void)
 {
 	return g_redirect_state;
+}
+
+void adbhide_props_stats(unsigned int *blobs, unsigned int *patched,
+			 unsigned int *expected)
+{
+	unsigned int i, nb = 0, np = 0, ne = 0;
+
+	mutex_lock(&blob_lock);
+	for (i = 0; i < AB_NCTX; i++) {
+		if (!g_blob[i])
+			continue;
+		nb++;
+		np += g_blob[i]->patched;
+		ne += g_blob[i]->expected;
+	}
+	mutex_unlock(&blob_lock);
+
+	*blobs = nb;
+	*patched = np;
+	*expected = ne;
 }

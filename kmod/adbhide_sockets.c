@@ -99,41 +99,56 @@ struct stat_data {
 	bool hit;
 };
 
+static bool socket_adbd_path(struct path *path)
+{
+	if (!path || !path->dentry || !path->dentry->d_parent)
+		return false;
+	if (!name_is(path->dentry->d_name.name, path->dentry->d_name.len, "adbd"))
+		return false;
+	return name_is(path->dentry->d_parent->d_name.name,
+		       path->dentry->d_parent->d_name.len, "socket");
+}
+
+/* 5.19+: vfs_statx(dfd, struct filename *filename, ...) */
 static int vfs_statx_entry(struct kretprobe_instance *ri, struct pt_regs *regs)
 {
 	struct stat_data *d = (struct stat_data *)ri->data;
-#if LINUX_VERSION_CODE < KERNEL_VERSION(5, 19, 0)
-	/* 5.15: vfs_statx(dfd, const char __user *filename, ...) and vfs_getattr
-	 * is what it calls with a kernel path, so probe that instead. */
-	struct path *path = (struct path *)regs_get_kernel_argument(regs, 0);
-#else
-	struct filename *fn = (struct filename *)regs_get_kernel_argument(regs, 1);
-#endif
+	struct filename *fn;
 
 	d->hit = false;
 	if (!adbhide_target_count())
 		return 0;
 	if (!adbhide_uid_is_target(adbhide_uid_now()))
 		return 0;
-#if LINUX_VERSION_CODE < KERNEL_VERSION(5, 19, 0)
-	if (!path || !path->dentry || !path->dentry->d_parent)
-		return 0;
-	if (!name_is(path->dentry->d_name.name, path->dentry->d_name.len, "adbd"))
-		return 0;
-	if (!name_is(path->dentry->d_parent->d_name.name,
-		     path->dentry->d_parent->d_name.len, "socket"))
-		return 0;
-#else
+
+	fn = (struct filename *)regs_get_kernel_argument(regs, 1);
 	if (!fn || IS_ERR(fn) || !fn->name)
 		return 0;
 	if (strcmp(fn->name, "/dev/socket/adbd"))
 		return 0;
-#endif
 	d->hit = true;
 	return 0;
 }
 
-static int vfs_statx_ret(struct kretprobe_instance *ri, struct pt_regs *regs)
+/* Fallback for kernels where vfs_statx is absent from kallsyms, and the
+ * primary path on <5.19 where its filename argument is a user pointer. */
+static int vfs_getattr_entry(struct kretprobe_instance *ri, struct pt_regs *regs)
+{
+	struct stat_data *d = (struct stat_data *)ri->data;
+	struct path *path;
+
+	d->hit = false;
+	if (!adbhide_target_count())
+		return 0;
+	if (!adbhide_uid_is_target(adbhide_uid_now()))
+		return 0;
+
+	path = (struct path *)regs_get_kernel_argument(regs, 0);
+	d->hit = socket_adbd_path(path);
+	return 0;
+}
+
+static int stat_ret(struct kretprobe_instance *ri, struct pt_regs *regs)
 {
 	struct stat_data *d = (struct stat_data *)ri->data;
 
@@ -145,16 +160,22 @@ static int vfs_statx_ret(struct kretprobe_instance *ri, struct pt_regs *regs)
 }
 
 static struct kretprobe vfs_statx_krp = {
-#if LINUX_VERSION_CODE < KERNEL_VERSION(5, 19, 0)
-	.kp.symbol_name = "vfs_getattr",
-#else
 	.kp.symbol_name = "vfs_statx",
-#endif
 	.entry_handler = vfs_statx_entry,
-	.handler = vfs_statx_ret,
+	.handler = stat_ret,
 	.data_size = sizeof(struct stat_data),
 	.maxactive = 64,
 };
+
+static struct kretprobe vfs_getattr_krp = {
+	.kp.symbol_name = "vfs_getattr",
+	.entry_handler = vfs_getattr_entry,
+	.handler = stat_ret,
+	.data_size = sizeof(struct stat_data),
+	.maxactive = 64,
+};
+
+static bool stat_getattr_active;
 
 /* access() goes through inode_permission; SELinux answers EACCES and the
  * detector reads that as "file exists". Turn it into ENOENT for the socket
@@ -306,6 +327,35 @@ static struct kretprobe getdents_krp = {
 	.data_size = sizeof(struct gd_data),
 	.maxactive = 32,
 };
+
+/* The compat syscall wrapper is not always in kallsyms (or is compiled out);
+ * ksys_getdents64 takes plain arguments instead of a pt_regs pointer. */
+static int gd_entry_direct(struct kretprobe_instance *ri, struct pt_regs *regs)
+{
+	struct gd_data *d = (struct gd_data *)ri->data;
+
+	d->hit = false;
+	d->buf = NULL;
+	d->count = 0;
+	if (!adbhide_target_count())
+		return 0;
+	if (!adbhide_uid_is_target(adbhide_uid_now()))
+		return 0;
+	d->buf = (void __user *)regs_get_kernel_argument(regs, 1);
+	d->count = (unsigned int)regs_get_kernel_argument(regs, 2);
+	d->hit = d->buf && d->count >= 32 && d->count <= 262144;
+	return 0;
+}
+
+static struct kretprobe ksys_getdents_krp = {
+	.kp.symbol_name = "ksys_getdents64",
+	.entry_handler = gd_entry_direct,
+	.handler = gd_ret,
+	.data_size = sizeof(struct gd_data),
+	.maxactive = 32,
+};
+
+static bool getdents_direct_active;
 
 /* ---------------------------------------------------- /dev/socket 列表 */
 
@@ -562,8 +612,17 @@ int adbhide_sockets_init(void)
 		sock_active = false;
 	}
 	r = register_kretprobe(&vfs_statx_krp);
-	if (r)
-		pr_warn("adbhide_kmod: vfs_statx probe failed: %d\n", r);
+	if (r) {
+		/* Some 6.12 GKI builds ship without vfs_statx in kallsyms. */
+		int r2 = register_kretprobe(&vfs_getattr_krp);
+
+		if (r2) {
+			pr_warn("adbhide_kmod: stat probes failed: %d / %d\n", r, r2);
+		} else {
+			stat_getattr_active = true;
+			pr_info("adbhide_kmod: vfs_statx unavailable (%d), using vfs_getattr\n", r);
+		}
+	}
 	r = register_kretprobe(&inode_permission_krp);
 	if (r)
 		pr_warn("adbhide_kmod: inode_permission probe failed: %d\n", r);
@@ -574,8 +633,16 @@ int adbhide_sockets_init(void)
 	if (r)
 		pr_warn("adbhide_kmod: m_show probe failed: %d\n", r);
 	r = register_kretprobe(&getdents_krp);
-	if (r)
-		pr_warn("adbhide_kmod: getdents64 probe failed: %d\n", r);
+	if (r) {
+		int r2 = register_kretprobe(&ksys_getdents_krp);
+
+		if (r2) {
+			pr_warn("adbhide_kmod: getdents probes failed: %d / %d\n", r, r2);
+		} else {
+			getdents_direct_active = true;
+			pr_info("adbhide_kmod: using ksys_getdents64 fallback\n");
+		}
+	}
 
 	r = register_kretprobe(&stream_connect_krp);
 	if (r)
@@ -598,6 +665,8 @@ void adbhide_sockets_exit(void)
 	cancel_delayed_work_sync(&adbd_resolve_work);
 	if (vfs_open_krp.kp.addr)
 		unregister_kretprobe(&vfs_open_krp);
+	if (stat_getattr_active && vfs_getattr_krp.kp.addr)
+		unregister_kretprobe(&vfs_getattr_krp);
 	if (vfs_statx_krp.kp.addr)
 		unregister_kretprobe(&vfs_statx_krp);
 	if (inode_permission_krp.kp.addr)
@@ -608,6 +677,8 @@ void adbhide_sockets_exit(void)
 		unregister_kretprobe(&mod_seq_krp);
 	if (getdents_krp.kp.addr)
 		unregister_kretprobe(&getdents_krp);
+	if (getdents_direct_active && ksys_getdents_krp.kp.addr)
+		unregister_kretprobe(&ksys_getdents_krp);
 	if (stream_connect_krp.kp.addr)
 		unregister_kretprobe(&stream_connect_krp);
 	if (dgram_connect_krp.kp.addr)
@@ -620,4 +691,22 @@ void adbhide_sockets_exit(void)
 int adbhide_sockets_active(void)
 {
 	return sock_active;
+}
+
+const char *adbhide_stat_hook(void)
+{
+	if (vfs_statx_krp.kp.addr)
+		return "vfs_statx";
+	if (stat_getattr_active && vfs_getattr_krp.kp.addr)
+		return "vfs_getattr";
+	return "off";
+}
+
+const char *adbhide_getdents_hook(void)
+{
+	if (getdents_krp.kp.addr)
+		return "__arm64_sys_getdents64";
+	if (getdents_direct_active && ksys_getdents_krp.kp.addr)
+		return "ksys_getdents64";
+	return "off";
 }

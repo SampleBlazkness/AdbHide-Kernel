@@ -98,6 +98,14 @@ static int adbhide_proc_show(struct seq_file *m, void *v)
 
 	seq_printf(m, "redirect %s\n", adbhide_redirect_active() ? "active" : "off");
 	seq_printf(m, "netseq %s\n", adbhide_netseq_active() ? "active" : "off");
+	{
+		unsigned int pb, pk, pe;
+
+		adbhide_props_stats(&pb, &pk, &pe);
+		seq_printf(m, "stat_hook %s\n", adbhide_stat_hook());
+		seq_printf(m, "getdents_hook %s\n", adbhide_getdents_hook());
+		seq_printf(m, "props blobs=%u patched=%u/%u\n", pb, pk, pe);
+	}
 
 	seq_print_events(m);
 	return 0;

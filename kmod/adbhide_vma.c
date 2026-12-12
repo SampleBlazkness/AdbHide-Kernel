@@ -27,6 +27,7 @@
 
 static const char *const vma_contexts[] = {
 	"u:object_r:system_prop:s0",
+	"u:object_r:persist_prop:s0",
 	"u:object_r:usb_control_prop:s0",
 	"u:object_r:usb_config_prop:s0",
 	"u:object_r:init_service_status_prop:s0",
