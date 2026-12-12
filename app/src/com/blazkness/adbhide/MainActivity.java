@@ -218,7 +218,6 @@ public class MainActivity extends Activity {
     private LinearLayout listBox;
     private LinearLayout missingBox;
     private TextView tvKernel;
-    private TextView tvNative;
     private TextView tvApp;
 
     private Switch swMaster;
@@ -500,8 +499,7 @@ public class MainActivity extends Activity {
         LinearLayout card = Ui.card(this);
         card.addView(Ui.title(this, getString(R.string.title_modules)));
         card.addView(Ui.divider(this));
-        tvKernel = addModuleRow(card, getString(R.string.mod_kernel));
-        tvNative = addModuleRow(card, getString(R.string.mod_native));
+        tvKernel = addModuleRow(card, getString(R.string.mod_merged));
         tvApp = addModuleRow(card, getString(R.string.mod_manager));
 
         return card;
@@ -803,8 +801,23 @@ public class MainActivity extends Activity {
                     ? View.GONE : View.VISIBLE);
         }
 
-        setModuleState(tvKernel, st.kver, st.kmodInst, st.kmodDis, st.kmodOk);
-        setModuleState(tvNative, st.nativeVer, st.nativeInst, st.nativeDis, st.nativeOk);
+        String mv = st.kver == null || st.kver.isEmpty() ? "" : "v" + st.kver + " · ";
+        if (!st.kmodInst) {
+            tvKernel.setText(mv + getString(R.string.mod_missing));
+            tvKernel.setTextColor(Ui.BAD);
+        } else if (st.kmodDis) {
+            tvKernel.setText(mv + getString(R.string.mod_disabled));
+            tvKernel.setTextColor(Ui.WARN);
+        } else if (!st.kmodOk) {
+            tvKernel.setText(mv + getString(R.string.mod_enabled_not_loaded));
+            tvKernel.setTextColor(Ui.BAD);
+        } else if (!st.nativeInst || !st.nativeOk) {
+            tvKernel.setText(mv + getString(R.string.mod_partial));
+            tvKernel.setTextColor(Ui.WARN);
+        } else {
+            tvKernel.setText(mv + getString(R.string.mod_enabled));
+            tvKernel.setTextColor(Ui.OK);
+        }
         tvApp.setText("v" + st.appVer + " · " + getString(R.string.mod_installed));
         tvApp.setTextColor(Ui.OK);
 

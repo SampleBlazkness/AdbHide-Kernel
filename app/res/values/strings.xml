@@ -34,6 +34,8 @@
     <string name="title_modules">子模块</string>
     <string name="mod_kernel">内核模块</string>
     <string name="mod_native">Native 模块</string>
+    <string name="mod_merged">隐藏模块</string>
+    <string name="mod_partial">已加载 · Native 未注入</string>
     <string name="mod_manager">管理器</string>
     <string name="not_loaded">未启用</string>
     <string name="check_update">检查更新</string>

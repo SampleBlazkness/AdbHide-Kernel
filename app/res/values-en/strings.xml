@@ -34,6 +34,8 @@
     <string name="title_modules">Modules</string>
     <string name="mod_kernel">Kernel module</string>
     <string name="mod_native">Native module</string>
+    <string name="mod_merged">Hiding module</string>
+    <string name="mod_partial">Loaded · Native not injected</string>
     <string name="mod_manager">Manager</string>
     <string name="not_loaded">Not loaded</string>
     <string name="check_update">Check</string>
