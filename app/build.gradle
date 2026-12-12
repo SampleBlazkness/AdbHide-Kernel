@@ -10,8 +10,8 @@ android {
         applicationId "com.blazkness.adbhide"
         minSdk 26
         targetSdk 36
-        versionCode 72
-        versionName "1.6.2"
+        versionCode 73
+        versionName "1.6.3"
         multiDexEnabled false
     }
 

@@ -2,9 +2,12 @@ package com.blazkness.adbhide;
 
 import android.content.ContentProvider;
 import android.content.ContentValues;
+import android.content.res.AssetFileDescriptor;
 import android.database.Cursor;
+import android.database.MatrixCursor;
 import android.net.Uri;
 import android.os.ParcelFileDescriptor;
+import android.provider.OpenableColumns;
 
 import java.io.File;
 
@@ -21,18 +24,34 @@ public class LogShareProvider extends ContentProvider {
         return true;
     }
 
+    private File resolve(Uri uri) {
+        String name = uri.getLastPathSegment();
+        if (name == null || name.contains("/") || name.contains("..")) {
+            return null;
+        }
+        return new File(new File(getContext().getExternalFilesDir(null), "share"), name);
+    }
+
     @Override
     public ParcelFileDescriptor openFile(Uri uri, String mode) {
         try {
-            String name = uri.getLastPathSegment();
-            if (name == null || name.contains("/") || name.contains("..")) {
+            File f = resolve(uri);
+            if (f == null || !f.isFile()) {
                 return null;
             }
-            File f = new File(new File(getContext().getCacheDir(), "share"), name);
             return ParcelFileDescriptor.open(f, ParcelFileDescriptor.MODE_READ_ONLY);
         } catch (Throwable t) {
             return null;
         }
+    }
+
+    @Override
+    public AssetFileDescriptor openAssetFile(Uri uri, String mode) {
+        ParcelFileDescriptor pfd = openFile(uri, mode);
+        if (pfd == null) {
+            return null;
+        }
+        return new AssetFileDescriptor(pfd, 0, AssetFileDescriptor.UNKNOWN_LENGTH);
     }
 
     @Override
@@ -43,7 +62,25 @@ public class LogShareProvider extends ContentProvider {
     @Override
     public Cursor query(Uri uri, String[] projection, String selection,
                         String[] selectionArgs, String sortOrder) {
-        return null;
+        File f = resolve(uri);
+        if (f == null || !f.isFile()) {
+            return null;
+        }
+        String[] cols = projection != null ? projection
+                : new String[]{OpenableColumns.DISPLAY_NAME, OpenableColumns.SIZE};
+        MatrixCursor cursor = new MatrixCursor(cols, 1);
+        Object[] row = new Object[cols.length];
+        for (int i = 0; i < cols.length; i++) {
+            if (OpenableColumns.DISPLAY_NAME.equals(cols[i])) {
+                row[i] = f.getName();
+            } else if (OpenableColumns.SIZE.equals(cols[i])) {
+                row[i] = f.length();
+            } else {
+                row[i] = null;
+            }
+        }
+        cursor.addRow(row);
+        return cursor;
     }
 
     @Override

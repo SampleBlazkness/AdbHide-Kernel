@@ -237,7 +237,7 @@ public class MainActivity extends Activity {
         ensureConfig();
         refresh();
         Logger.log(this, "app start v" + appVersion());
-        java.io.File stale = new java.io.File(getCacheDir(), "share");
+        java.io.File stale = new java.io.File(getExternalFilesDir(null), "share");
         java.io.File[] staleFiles = stale.listFiles();
         if (staleFiles != null) {
             for (java.io.File f : staleFiles) {
@@ -602,38 +602,20 @@ public class MainActivity extends Activity {
         }
     }
 
-    /** Copies the log to Download/AdbHide and returns a shareable URI. */
+    /** Copies the log to the app's external share dir and returns a shareable URI. */
     private android.net.Uri publishLog() throws java.io.IOException {
         String name = "adbhide-"
                 + new java.text.SimpleDateFormat("yyyyMMdd-HHmmss", java.util.Locale.US)
                 .format(new java.util.Date()) + ".log";
-        if (Build.VERSION.SDK_INT >= 29) {
-            ContentValues values = new ContentValues();
-            values.put(android.provider.MediaStore.MediaColumns.DISPLAY_NAME, name);
-            values.put(android.provider.MediaStore.MediaColumns.MIME_TYPE, "text/plain");
-            values.put(android.provider.MediaStore.MediaColumns.RELATIVE_PATH,
-                    Environment.DIRECTORY_DOWNLOADS + "/AdbHide");
-            android.net.Uri uri = getContentResolver().insert(
-                    android.provider.MediaStore.Downloads.EXTERNAL_CONTENT_URI, values);
-            if (uri == null) {
-                return null;
-            }
-            java.io.OutputStream os = getContentResolver().openOutputStream(uri);
-            copyStream(Logger.currentFile(this), os);
-            values.clear();
-            values.put(android.provider.MediaStore.MediaColumns.IS_PENDING, 0);
-            getContentResolver().update(uri, values, null, null);
-            Logger.log(this, "log published to Download/AdbHide/" + name);
-            return uri;
-        }
-        java.io.File dir = new java.io.File(getCacheDir(), "share");
+        java.io.File dir = new java.io.File(getExternalFilesDir(null), "share");
         dir.mkdirs();
-        java.io.File dst = new java.io.File(dir, "adbhide.log");
+        java.io.File dst = new java.io.File(dir, name);
         copyFile(Logger.currentFile(this), dst);
+        Logger.log(this, "log staged for sharing: " + name);
         return new android.net.Uri.Builder()
                 .scheme("content")
                 .authority(LogShareProvider.AUTHORITY)
-                .appendPath("adbhide.log")
+                .appendPath(name)
                 .build();
     }
 
@@ -682,7 +664,7 @@ public class MainActivity extends Activity {
             }
         }
         if (requestCode == REQ_SHARE) {
-            java.io.File[] files = new java.io.File(getCacheDir(), "share").listFiles();
+            java.io.File[] files = new java.io.File(getExternalFilesDir(null), "share").listFiles();
             if (files != null) {
                 for (java.io.File f : files) {
                     f.delete();
