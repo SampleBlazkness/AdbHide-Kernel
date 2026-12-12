@@ -273,7 +273,7 @@ final class AppPicker {
             body.append("echo '").append(pkg).append("' >> $f\n");
         }
         body.append("chmod 600 $f\n");
-        body.append("sh /data/adb/modules/adbhide_kmod/sync.sh\n");
+        body.append("sh /data/adb/modules/adbhide/sync.sh 2>/dev/null || sh /data/adb/modules/adbhide_kmod/sync.sh\n");
         try {
             Runtime.getRuntime().exec(new String[]{"su", "-c", body.toString()}).waitFor();
         } catch (Throwable ignored) {
