@@ -15,7 +15,7 @@
     <string name="hide_info_title">隐藏说明</string>
     <string name="apps_info">“系统设置”是全局的，大部分应用开启后即可通过检测。
 
-“指定应用隐藏”针对检测更深入的应用，例如 Duck Detector：只对名单内的应用隐藏 adbd 的 socket、/proc/net 记录和相关属性。</string>
+“指定应用隐藏”针对检测更深入的应用，例如 Duck Detector</string>
     <string name="manage_apps">管理应用</string>
     <string name="import_list">导入名单</string>
     <string name="summary_format">%1$d 个应用 · %2$d 生效 · %3$d 无法解析</string>
