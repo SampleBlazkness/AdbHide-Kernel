@@ -589,10 +589,10 @@ public class MainActivity extends Activity {
             }
             String name = "adbhide-"
                     + new java.text.SimpleDateFormat("yyyyMMdd-HHmmss", java.util.Locale.US)
-                    .format(new java.util.Date()) + ".txt";
+                    .format(new java.util.Date()) + ".log";
             ContentValues values = new ContentValues();
             values.put(android.provider.MediaStore.MediaColumns.DISPLAY_NAME, name);
-            values.put(android.provider.MediaStore.MediaColumns.MIME_TYPE, "text/plain");
+            values.put(android.provider.MediaStore.MediaColumns.MIME_TYPE, "*/*");
             values.put(android.provider.MediaStore.MediaColumns.RELATIVE_PATH,
                     Environment.DIRECTORY_DOWNLOADS + "/AdbHide");
             android.net.Uri uri = getContentResolver().insert(
@@ -610,7 +610,7 @@ public class MainActivity extends Activity {
             Logger.log(this, "log copied to Download/AdbHide/" + name);
 
             Intent send = new Intent(Intent.ACTION_SEND);
-            send.setType("text/plain");
+            send.setType("*/*");
             send.putExtra(Intent.EXTRA_STREAM, uri);
             send.putExtra(Intent.EXTRA_SUBJECT, name);
             send.setClipData(android.content.ClipData.newRawUri(name, uri));
