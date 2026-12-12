@@ -1,5 +1,7 @@
 package com.blazkness.adbhide;
 
+import android.content.Intent;
+import android.hardware.usb.UsbManager;
 import android.os.Binder;
 import android.os.Bundle;
 import android.os.Process;
@@ -145,6 +147,9 @@ public class MainHook implements IXposedHookLoadPackage {
                 if (SYSTEM_PKG.equals(lp.packageName) || SETTINGS_PKG.equals(lp.packageName)) {
                     hookSettingsProvider(lp);
                 }
+                if (SYSTEM_PKG.equals(lp.packageName)) {
+                    hookUsbStateBroadcast(lp);
+                }
                 return;
             }
             hookSystemProperties(lp);
@@ -161,6 +166,55 @@ public class MainHook implements IXposedHookLoadPackage {
             }
         }
         return false;
+    }
+
+    /**
+     * ACTION_USB_STATE carries one boolean extra per enabled function, so a
+     * device with USB debugging on advertises "adb" there even while every
+     * property read is spoofed. Drop that single extra before the broadcast
+     * leaves system_server; connected/configured and the other functions stay
+     * untouched so the USB stack keeps working.
+     */
+    private static final ThreadLocal<Boolean> USB_EXTRA_GUARD = new ThreadLocal<>();
+
+    private void hookUsbStateBroadcast(XC_LoadPackage.LoadPackageParam lp) {
+        Class<?> intentCls;
+        try {
+            intentCls = Class.forName("android.content.Intent", false, lp.classLoader);
+        } catch (Throwable t) {
+            XposedBridge.log(TAG + ": Intent not found: " + t);
+            return;
+        }
+        XposedBridge.hookAllMethods(intentCls, "putExtra", new XC_MethodHook() {
+            @Override
+            protected void afterHookedMethod(MethodHookParam param) {
+                if (!masterOn())
+                    return;
+                if (Boolean.TRUE.equals(USB_EXTRA_GUARD.get()))
+                    return;
+                if (param.args == null || param.args.length < 2)
+                    return;
+                if (!(param.args[0] instanceof String))
+                    return;
+                if (!"adb".equals(param.args[0]))
+                    return;
+                if (!Boolean.TRUE.equals(param.args[1]))
+                    return;
+                if (!(param.thisObject instanceof Intent))
+                    return;
+                Intent it = (Intent) param.thisObject;
+                if (!"android.hardware.usb.action.USB_STATE".equals(it.getAction()))
+                    return;
+                USB_EXTRA_GUARD.set(Boolean.TRUE);
+                try {
+                    it.putExtra("adb", false);
+                } catch (Throwable ignored) {
+                } finally {
+                    USB_EXTRA_GUARD.remove();
+                }
+            }
+        });
+        XposedBridge.log(TAG + ": USB_STATE hook installed");
     }
 
     private void hookSettingsProvider(XC_LoadPackage.LoadPackageParam lp) {
@@ -229,7 +283,6 @@ public class MainHook implements IXposedHookLoadPackage {
         });
 
         XposedBridge.log(TAG + ": SettingsProvider.call hooks installed");
-        writeHookMark();
     }
 
     private void hookSystemProperties(XC_LoadPackage.LoadPackageParam lp) {
@@ -344,24 +397,5 @@ public class MainHook implements IXposedHookLoadPackage {
         }
         Object a = param.args[0];
         return (a instanceof String) ? (String) a : null;
-    }
-
-
-
-    private void writeHookMark() {
-        try {
-            java.io.BufferedReader r = new java.io.BufferedReader(
-                    new java.io.FileReader("/proc/sys/kernel/random/boot_id"));
-            String bootId = r.readLine();
-            r.close();
-            if (bootId == null) {
-                return;
-            }
-            java.io.FileOutputStream out =
-                    new java.io.FileOutputStream("/data/system/adbhide.hook", false);
-            out.write(bootId.trim().getBytes("UTF-8"));
-            out.close();
-        } catch (Throwable ignored) {
-        }
     }
 }

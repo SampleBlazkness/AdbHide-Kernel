@@ -37,39 +37,20 @@ else
     echo "$(date) sync: no blacklist.conf" >>"$LOG"
 fi
 
-# Layer marker: MainHook rewrites /data/system/adbhide.hook with this boot's
-# boot_id once the hook is installed. A missing or stale marker means
-# "unknown", not "off": keep the kernel list so a broken LSPosed install does
-# not blind the kernel layer as well. Only an explicit disable clears it.
-BOOT_ID=$(cat /proc/sys/kernel/random/boot_id 2>/dev/null | tr -d ' \n')
-HOOK_ID=$(cat /data/system/adbhide.hook 2>/dev/null | tr -d ' \n')
+# The list is owned by blacklist.conf. Two things must never empty it by
+# accident: the app being uninstalled (nothing owns the list anymore) and an
+# explicit opt-out. Everything else keeps the last good list, because an empty
+# list means "hide nothing", not "hide nothing this boot".
 APP_OK=0
 pm list packages 2>/dev/null | grep -q "^package:com.blazkness.adbhide$" && APP_OK=1
 
-LAYER=active
-[ "$APP_OK" = 0 ] && LAYER=disabled
-[ -f /data/adb/adbhide/disabled ] && LAYER=disabled
-if [ "$LAYER" = active ] && { [ -z "$BOOT_ID" ] || [ "$BOOT_ID" != "$HOOK_ID" ]; }; then
-    LAYER=stale
+if [ "$APP_OK" = 0 ] || [ -f /data/adb/adbhide/disabled ]; then
+    LIST=""
+    echo "$(date) sync: hiding disabled, kernel list cleared" >>"$LOG"
+elif [ -z "$LIST" ] && [ -s /data/adb/adbhide/uids.last ]; then
+    LIST=$(tr '\n' ',' </data/adb/adbhide/uids.last | sed 's/,$//')
+    echo "$(date) sync: blacklist resolved empty, keeping last list [$LIST]" >>"$LOG"
 fi
-
-case "$LAYER" in
-    disabled)
-        LIST=""
-        echo "$(date) sync: hiding disabled, kernel list cleared" >>"$LOG"
-        ;;
-    stale)
-        if [ -z "$LIST" ] && [ -s /data/adb/adbhide/uids.last ]; then
-            LIST=$(tr '\n' ',' </data/adb/adbhide/uids.last | sed 's/,$//')
-            echo "$(date) sync: layer marker stale, keeping last list [$LIST]" >>"$LOG"
-        else
-            echo "$(date) sync: layer marker stale, using current blacklist" >>"$LOG"
-        fi
-        ;;
-    *)
-        echo "$(date) sync: layer active" >>"$LOG"
-        ;;
-esac
 
 TMP="$UIDS.tmp"
 printf '%s\n' "$LIST" | tr ',' '\n' | sed '/^$/d' >"$TMP"
