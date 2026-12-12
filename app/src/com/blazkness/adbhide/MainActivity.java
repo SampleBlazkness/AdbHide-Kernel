@@ -612,11 +612,8 @@ public class MainActivity extends Activity {
         java.io.File dst = new java.io.File(dir, name);
         copyFile(Logger.currentFile(this), dst);
         Logger.log(this, "log staged for sharing: " + name);
-        return new android.net.Uri.Builder()
-                .scheme("content")
-                .authority(LogShareProvider.AUTHORITY)
-                .appendPath(name)
-                .build();
+        return androidx.core.content.FileProvider.getUriForFile(
+                this, getPackageName() + ".fileprovider", dst);
     }
 
     private static void copyStream(java.io.File src, java.io.OutputStream out)

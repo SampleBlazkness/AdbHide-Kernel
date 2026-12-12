@@ -32,10 +32,14 @@
             android:name="xposedscope"
             android:resource="@array/xposed_scope" />
         <provider
-            android:name=".LogShareProvider"
-            android:authorities="com.blazkness.adbhide.logshare"
+            android:name="androidx.core.content.FileProvider"
+            android:authorities="${applicationId}.fileprovider"
             android:exported="false"
-            android:grantUriPermissions="true" />
+            android:grantUriPermissions="true">
+            <meta-data
+                android:name="android.support.FILE_PROVIDER_PATHS"
+                android:resource="@xml/file_paths" />
+        </provider>
 
     </application>
 </manifest>
