@@ -70,7 +70,7 @@
     <string name="pkg_inactive_lsposed">Configured but not written: LSPosed layer inactive, kernel list cleared</string>
     <string name="hint_native_disabled">Native module is disabled: enable it in the root manager, then reboot</string>
     <string name="log_title">Log</string>
-    <string name="log_desc">Module state and errors, stored on this device only</string>
+    <string name="log_desc">Used for module debugging; stored on this device only</string>
     <string name="log_export">Export log</string>
     <string name="log_export_file">Save to file</string>
     <string name="log_send">Send</string>
