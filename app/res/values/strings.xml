@@ -34,7 +34,7 @@
     <string name="title_modules">模块状态</string>
     <string name="mod_kernel">内核模块</string>
     <string name="mod_native">Native 模块</string>
-    <string name="mod_merged">root 模块</string>
+    <string name="mod_merged">ROOT 模块</string>
     <string name="mod_partial">已加载 · Native 未注入</string>
     <string name="mod_manager">LSPosed 模块（本管理器）</string>
     <string name="not_loaded">未启用</string>

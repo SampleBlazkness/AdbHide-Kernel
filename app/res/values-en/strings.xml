@@ -34,7 +34,7 @@
     <string name="title_modules">Module status</string>
     <string name="mod_kernel">Kernel module</string>
     <string name="mod_native">Native module</string>
-    <string name="mod_merged">root module</string>
+    <string name="mod_merged">ROOT module</string>
     <string name="mod_partial">Loaded · Native not injected</string>
     <string name="mod_manager">LSPosed module (this app)</string>
     <string name="not_loaded">Not loaded</string>
