@@ -1,6 +1,7 @@
 package com.blazkness.adbhide;
 
 import android.app.Activity;
+import android.app.AlertDialog;
 import android.graphics.Typeface;
 import android.os.Build;
 import android.content.Intent;
@@ -270,11 +271,25 @@ public class MainActivity extends Activity {
         LinearLayout head = new LinearLayout(this);
         head.setOrientation(LinearLayout.VERTICAL);
         head.setPadding(0, 0, 0, dp(18));
+        LinearLayout titleRow = new LinearLayout(this);
+        titleRow.setOrientation(LinearLayout.HORIZONTAL);
+        titleRow.setGravity(Gravity.CENTER_VERTICAL);
         TextView title = Ui.text(this, "AdbHide", 24, Ui.INK);
         title.setTypeface(Typeface.DEFAULT_BOLD);
         title.setIncludeFontPadding(false);
         title.setPadding(0, 0, 0, dp(4));
-        head.addView(title);
+        titleRow.addView(title, new LinearLayout.LayoutParams(0,
+                LinearLayout.LayoutParams.WRAP_CONTENT, 1f));
+        TextView info = Ui.text(this, "ⓘ", 20, Ui.MUTED);
+        info.setPadding(dp(10), 0, dp(2), dp(4));
+        info.setOnClickListener(new View.OnClickListener() {
+            @Override
+            public void onClick(View v) {
+                showAppsInfo();
+            }
+        });
+        titleRow.addView(info);
+        head.addView(titleRow);
         TextView headSub = Ui.sub(this, "github.com/SampleBlazkness/AdbHide-Kernel");
         headSub.setIncludeFontPadding(false);
         headSub.setPadding(0, 0, 0, 0);
@@ -336,6 +351,48 @@ public class MainActivity extends Activity {
         body.addView(listCard());
         body.addView(moduleCard());
 
+    }
+
+
+    private void showAppsInfo() {
+        final android.app.Dialog dialog = new android.app.Dialog(this);
+        LinearLayout box = new LinearLayout(this);
+        box.setOrientation(LinearLayout.VERTICAL);
+        box.setBackground(Ui.bg(Ui.CARD, 20, this));
+        int pad = dp(20);
+        box.setPadding(pad, pad, pad, dp(10));
+
+        TextView title = Ui.text(this, getString(R.string.title_kernel), 17, Ui.INK);
+        title.setTypeface(Typeface.DEFAULT_BOLD);
+        box.addView(title);
+
+        TextView bodyView = Ui.text(this, getString(R.string.apps_info), 14, Ui.MUTED);
+        bodyView.setLineSpacing(dp(3), 1f);
+        bodyView.setPadding(0, dp(10), 0, dp(4));
+        box.addView(bodyView);
+
+        TextView ok = Ui.action(this, getString(R.string.ok), true);
+        LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(
+                LinearLayout.LayoutParams.WRAP_CONTENT,
+                LinearLayout.LayoutParams.WRAP_CONTENT);
+        lp.gravity = Gravity.END;
+        lp.topMargin = dp(10);
+        ok.setOnClickListener(new View.OnClickListener() {
+            @Override
+            public void onClick(View v) {
+                dialog.dismiss();
+            }
+        });
+        box.addView(ok, lp);
+
+        dialog.setContentView(box);
+        dialog.show();
+        android.view.Window w = dialog.getWindow();
+        if (w != null) {
+            w.setBackgroundDrawable(new android.graphics.drawable.ColorDrawable(0x00000000));
+            w.setLayout((int) (getResources().getDisplayMetrics().widthPixels * 0.9f),
+                    LinearLayout.LayoutParams.WRAP_CONTENT);
+        }
     }
 
     private LinearLayout systemCard() {
