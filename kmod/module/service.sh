@@ -19,15 +19,22 @@ mkdir -p /data/adb/adbhide
 sh "$MODDIR/sync.sh"
 
 # Wireless debugging picks a new random port on every toggle. Re-apply the
-# netfilter rules when it changes so the REJECT follows it.
+# netfilter rules (and the kernel parameter) when it changes so the REJECT
+# follows it. hdbd on Huawei/Honor is covered by port.sh.
+. "$MODDIR/port.sh" 2>/dev/null
 (
     LAST=""
     while true; do
-        NOW=$(ss -ltnp 2>/dev/null | awk '$1 == "LISTEN" && /adbd/ {
-            n = split($4, a, ":"); print a[n]; exit }')
+        if command -v adbhide_detect_port >/dev/null 2>&1; then
+            NOW=$(adbhide_detect_port 2>/dev/null)
+        else
+            NOW=$(ss -ltnp 2>/dev/null | awk '$1 == "LISTEN" && /(adbd|hdbd)/ {
+                n = split($4, a, ":"); print a[n]; exit }')
+        fi
+        case "$NOW" in ''|*[!0-9]*) NOW="" ;; esac
         if [ -n "$NOW" ] && [ "$NOW" != "$LAST" ]; then
             LAST="$NOW"
-            echo "$(date) portwatch: adbd port $NOW" >>"$LOG"
+            echo "$(date) portwatch: adb port $NOW" >>"$LOG"
             sh "$MODDIR/rules.sh"
         fi
         sleep 10

@@ -37,18 +37,39 @@ else
     echo "$(date) sync: no blacklist.conf" >>"$LOG"
 fi
 
-# The kernel layer is subordinate to the LSPosed layer: it only hides while the
-# hook is alive for this boot. MainHook writes boot_id into this file.
-BOOT_ID=$(cat /proc/sys/kernel/random/boot_id 2>/dev/null | tr -d ' 
-')
-HOOK_ID=$(cat /data/system/adbhide.hook 2>/dev/null | tr -d ' 
-')
+# Layer marker: MainHook rewrites /data/system/adbhide.hook with this boot's
+# boot_id once the hook is installed. A missing or stale marker means
+# "unknown", not "off": keep the kernel list so a broken LSPosed install does
+# not blind the kernel layer as well. Only an explicit disable clears it.
+BOOT_ID=$(cat /proc/sys/kernel/random/boot_id 2>/dev/null | tr -d ' \n')
+HOOK_ID=$(cat /data/system/adbhide.hook 2>/dev/null | tr -d ' \n')
 APP_OK=0
 pm list packages 2>/dev/null | grep -q "^package:com.blazkness.adbhide$" && APP_OK=1
-if [ "$APP_OK" = 0 ] || [ -z "$BOOT_ID" ] || [ "$BOOT_ID" != "$HOOK_ID" ]; then
-    LIST=""
-    echo "$(date) sync: lsposed layer inactive, kernel list cleared" >>"$LOG"
+
+LAYER=active
+[ "$APP_OK" = 0 ] && LAYER=disabled
+[ -f /data/adb/adbhide/disabled ] && LAYER=disabled
+if [ "$LAYER" = active ] && { [ -z "$BOOT_ID" ] || [ "$BOOT_ID" != "$HOOK_ID" ]; }; then
+    LAYER=stale
 fi
+
+case "$LAYER" in
+    disabled)
+        LIST=""
+        echo "$(date) sync: hiding disabled, kernel list cleared" >>"$LOG"
+        ;;
+    stale)
+        if [ -z "$LIST" ] && [ -s /data/adb/adbhide/uids.last ]; then
+            LIST=$(tr '\n' ',' </data/adb/adbhide/uids.last | sed 's/,$//')
+            echo "$(date) sync: layer marker stale, keeping last list [$LIST]" >>"$LOG"
+        else
+            echo "$(date) sync: layer marker stale, using current blacklist" >>"$LOG"
+        fi
+        ;;
+    *)
+        echo "$(date) sync: layer active" >>"$LOG"
+        ;;
+esac
 
 TMP="$UIDS.tmp"
 printf '%s\n' "$LIST" | tr ',' '\n' | sed '/^$/d' >"$TMP"

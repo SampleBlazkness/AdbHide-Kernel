@@ -11,19 +11,28 @@ UIDS=/data/adb/adbhide/uids.txt
 [ -r "$UIDS" ] || { echo "$(date) rules: no uid file" >>"$LOG"; exit 0; }
 
 # Wireless debugging listens on a random port that never shows up in
-# service.adb.tcp.port, so ask the kernel who owns the listener.
+# service.adb.tcp.port, and Huawei/Honor's daemon is hdbd, not adbd.
+. "$MODDIR/port.sh" 2>/dev/null
 detect_port() {
-    _p=$(ss -ltnp 2>/dev/null | awk '$1 == "LISTEN" && /adbd/ {
+    if command -v adbhide_detect_port >/dev/null 2>&1; then
+        adbhide_detect_port
+        return
+    fi
+    _p=$(ss -ltnp 2>/dev/null | awk '$1 == "LISTEN" && /(adbd|hdbd)/ {
         n = split($4, a, ":"); print a[n]; exit }')
-    case "$_p" in ''|*[!0-9]*) _p="" ;; esac
-    [ -n "$_p" ] && { echo "$_p"; return; }
-    _p=$(getprop service.adb.tcp.port 2>/dev/null)
+    case "$_p" in
+        ''|*[!0-9]*) _p=$(getprop service.adb.tls.port 2>/dev/null) ;;
+    esac
+    case "$_p" in
+        ''|*[!0-9]*) _p=$(getprop service.adb.tcp.port 2>/dev/null) ;;
+    esac
     case "$_p" in ''|*[!0-9]*) _p=5555 ;; esac
     echo "$_p"
 }
 PORT=$(detect_port)
 # keep the kernel-side /proc/net/tcp* filter on the same port
-[ -w /sys/module/adbhide_kmod/parameters/adb_port ] && echo "$PORT" > /sys/module/adbhide_kmod/parameters/adb_port 2>/dev/null
+adbhide_apply_port "$PORT" 2>/dev/null || \
+    { [ -w /sys/module/adbhide_kmod/parameters/adb_port ] && echo "$PORT" > /sys/module/adbhide_kmod/parameters/adb_port 2>/dev/null; }
 WANT=$(( 2 * $(grep -c . "$UIDS") ))
 
 apply_family() {
