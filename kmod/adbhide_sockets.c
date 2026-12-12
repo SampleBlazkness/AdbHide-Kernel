@@ -37,8 +37,13 @@
 #include <net/sock.h>
 #include "adbhide.h"
 
-static unsigned long adbd_ino;
-static struct super_block *adbd_sb;
+/* Huawei/Honor run their own bridge daemon (hdbd) instead of adbd. Both are
+ * handled; each name keeps its own inode so getdents/stat stay consistent. */
+static const char *const sock_names[] = { "adbd", "hdbd" };
+#define ABD_NSOCKS ARRAY_SIZE(sock_names)
+
+static unsigned long sock_ino[ABD_NSOCKS];
+static struct super_block *sock_sb[ABD_NSOCKS];
 static struct delayed_work adbd_resolve_work;
 
 static bool name_is(const char *s, size_t len, const char *want)
@@ -46,6 +51,46 @@ static bool name_is(const char *s, size_t len, const char *want)
 	size_t n = strlen(want);
 
 	return len == n && memcmp(s, want, n) == 0;
+}
+
+static bool sock_name_is(const char *s, size_t len)
+{
+	int i;
+
+	for (i = 0; i < ABD_NSOCKS; i++) {
+		if (name_is(s, len, sock_names[i]))
+			return true;
+	}
+	return false;
+}
+
+static bool sock_path_is(const char *path)
+{
+	char want[32];
+	int i;
+
+	if (!path)
+		return false;
+	for (i = 0; i < ABD_NSOCKS; i++) {
+		snprintf(want, sizeof(want), "/dev/socket/%s", sock_names[i]);
+		if (!strcmp(path, want))
+			return true;
+	}
+	return false;
+}
+
+static bool inode_is_sock(struct inode *inode)
+{
+	int i;
+
+	if (!inode)
+		return false;
+	for (i = 0; i < ABD_NSOCKS; i++) {
+		if (sock_ino[i] && inode->i_ino == sock_ino[i] &&
+		    (!sock_sb[i] || inode->i_sb == sock_sb[i]))
+			return true;
+	}
+	return false;
 }
 
 /* ---------------------------------------------------------------- adbd file */
@@ -66,7 +111,7 @@ static int vfs_open_entry(struct kretprobe_instance *ri, struct pt_regs *regs)
 		return 0;
 	if (!path || !path->dentry || !path->dentry->d_parent)
 		return 0;
-	if (!name_is(path->dentry->d_name.name, path->dentry->d_name.len, "adbd"))
+	if (!sock_name_is(path->dentry->d_name.name, path->dentry->d_name.len))
 		return 0;
 	if (!name_is(path->dentry->d_parent->d_name.name,
 		     path->dentry->d_parent->d_name.len, "socket"))
@@ -103,7 +148,7 @@ static bool socket_adbd_path(struct path *path)
 {
 	if (!path || !path->dentry || !path->dentry->d_parent)
 		return false;
-	if (!name_is(path->dentry->d_name.name, path->dentry->d_name.len, "adbd"))
+	if (!sock_name_is(path->dentry->d_name.name, path->dentry->d_name.len))
 		return false;
 	return name_is(path->dentry->d_parent->d_name.name,
 		       path->dentry->d_parent->d_name.len, "socket");
@@ -124,7 +169,7 @@ static int vfs_statx_entry(struct kretprobe_instance *ri, struct pt_regs *regs)
 	fn = (struct filename *)regs_get_kernel_argument(regs, 1);
 	if (!fn || IS_ERR(fn) || !fn->name)
 		return 0;
-	if (strcmp(fn->name, "/dev/socket/adbd"))
+	if (!sock_path_is(fn->name))
 		return 0;
 	d->hit = true;
 	return 0;
@@ -191,13 +236,11 @@ static int inode_permission_entry(struct kretprobe_instance *ri,
 	struct inode *inode = (struct inode *)regs_get_kernel_argument(regs, 1);
 
 	d->hit = false;
-	if (!adbd_ino || !inode)
+	if (!inode)
 		return 0;
 	if (!adbhide_target_count() || !adbhide_uid_is_target(adbhide_uid_now()))
 		return 0;
-	if (!S_ISSOCK(inode->i_mode) || inode->i_ino != adbd_ino)
-		return 0;
-	if (adbd_sb && inode->i_sb != adbd_sb)
+	if (!S_ISSOCK(inode->i_mode) || !inode_is_sock(inode))
 		return 0;
 	d->hit = true;
 	return 0;
@@ -295,7 +338,7 @@ static int gd_ret(struct kretprobe_instance *ri, struct pt_regs *regs)
 
 		if (reclen < 19 || off + reclen > n)
 			break;
-		if (!strcmp(name, "adbd")) {
+		if (sock_name_is(name, strlen(name))) {
 			changed = true;
 			off += reclen;
 			continue;
@@ -408,6 +451,7 @@ static int unix_seq_ret(struct kretprobe_instance *ri, struct pt_regs *regs)
 	if (!d->hit)
 		return 0;
 	if (seq_has(d->seq, d->saved, "/adbd") ||
+	    seq_has(d->seq, d->saved, "/hdbd") ||
 	    seq_has(d->seq, d->saved, "jdwp-control")) {
 		d->seq->count = d->saved;
 		adbhide_counter_bump(CNT_UNIX_HIDDEN);
@@ -471,6 +515,7 @@ static bool is_jdwp(struct sockaddr *addr, int addr_len)
 static bool is_adbd_sock(struct sockaddr *addr, int addr_len)
 {
 	struct sockaddr_un *un = (struct sockaddr_un *)addr;
+	int i;
 
 	if (!addr || addr->sa_family != AF_UNIX)
 		return false;
@@ -478,9 +523,20 @@ static bool is_adbd_sock(struct sockaddr *addr, int addr_len)
 		return false;
 	if (un->sun_path[0] != '/')
 		return false;
-	if (addr_len < offsetof(struct sockaddr_un, sun_path) + 16)
+	if (addr_len < offsetof(struct sockaddr_un, sun_path) + 12)
 		return false;
-	return !memcmp(un->sun_path, "/dev/socket/adbd", 16);
+	if (memcmp(un->sun_path, "/dev/socket/", 12))
+		return false;
+	for (i = 0; i < ABD_NSOCKS; i++) {
+		size_t n = strlen(sock_names[i]);
+
+		if (addr_len >= offsetof(struct sockaddr_un, sun_path) + 12 + n &&
+		    !memcmp(un->sun_path + 12, sock_names[i], n) &&
+		    (addr_len == offsetof(struct sockaddr_un, sun_path) + 12 + n ||
+		     un->sun_path[12 + n] == '\0'))
+			return true;
+	}
+	return false;
 }
 
 static int connect_entry(struct kretprobe_instance *ri, struct pt_regs *regs)
@@ -579,20 +635,30 @@ static struct kretprobe lsm_connect_krp = {
 static void adbd_resolve(struct work_struct *w)
 {
 	static int tries;
-	struct path p;
+	char path[32];
+	int i, found = 0;
 
-	if (!kern_path("/dev/socket/adbd", LOOKUP_FOLLOW, &p)) {
-		struct inode *inode = d_backing_inode(p.dentry);
+	for (i = 0; i < ABD_NSOCKS; i++) {
+		struct path p;
 
-		if (inode) {
-			adbd_ino = inode->i_ino;
-			adbd_sb = inode->i_sb;
-			pr_info("adbhide_kmod: adbd socket inode %lu\n", adbd_ino);
+		snprintf(path, sizeof(path), "/dev/socket/%s", sock_names[i]);
+		if (kern_path(path, LOOKUP_FOLLOW, &p)) {
+			continue;
+		}
+		{
+			struct inode *inode = d_backing_inode(p.dentry);
+
+			if (inode) {
+				sock_ino[i] = inode->i_ino;
+				sock_sb[i] = inode->i_sb;
+				found++;
+				pr_info("adbhide_kmod: %s inode %lu\n",
+					sock_names[i], sock_ino[i]);
+			}
 		}
 		path_put(&p);
-		return;
 	}
-	if (++tries < 30)
+	if (!found && ++tries < 30)
 		schedule_delayed_work(&adbd_resolve_work, 2 * HZ);
 }
 

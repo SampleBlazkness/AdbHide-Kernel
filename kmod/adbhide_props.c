@@ -78,6 +78,8 @@ static const struct ab_key keys_persist[] = {
 
 static const struct ab_key keys_init[] = {
 	{ "init.svc.adbd", "stopped" },
+	/* Huawei/Honor debug bridge; absent keys are simply skipped. */
+	{ "init.svc.hdbd", "stopped" },
 };
 
 static const struct ab_key keys_usbcfg[] = {
