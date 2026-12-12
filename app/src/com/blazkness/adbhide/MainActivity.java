@@ -77,7 +77,6 @@ public class MainActivity extends Activity {
     private static final String PROPS = "/data/system/adbhide.props";
 
     private LinearLayout body;
-    private TextView hint;
     private TextView tvSysState;
     private TextView tvReads;
     private TextView tvUpdate;
@@ -335,12 +334,8 @@ public class MainActivity extends Activity {
 
         body.addView(systemCard());
         body.addView(listCard());
-        body.addView(wirelessCard());
         body.addView(moduleCard());
 
-        hint = Ui.text(this, "", 11, Ui.MUTED);
-        hint.setPadding(dp(2), dp(2), 0, 0);
-        body.addView(hint);
     }
 
     private LinearLayout systemCard() {
@@ -444,18 +439,6 @@ public class MainActivity extends Activity {
         return card;
     }
 
-    private LinearLayout wirelessCard() {
-        LinearLayout card = Ui.card(this);
-        card.addView(Ui.title(this, getString(R.string.title_wireless)));
-        card.addView(Ui.sub(this, getString(R.string.wireless_desc)));
-        TextView cmd = Ui.text(this,
-                getString(R.string.wireless_cmd), 12, Ui.MUTED);
-        cmd.setTypeface(Typeface.MONOSPACE);
-        cmd.setPadding(0, dp(8), 0, 0);
-        card.addView(cmd);
-        return card;
-    }
-
     private LinearLayout moduleCard() {
         LinearLayout card = Ui.card(this);
         card.addView(Ui.title(this, getString(R.string.title_modules)));
@@ -556,7 +539,6 @@ public class MainActivity extends Activity {
 
     /** Imports package names from the cleanup script's backup file. */
     private void importBackup() {
-        hint.setText(getString(R.string.syncing));
         new Thread(new Runnable() {
             @Override
             public void run() {
@@ -583,7 +565,6 @@ public class MainActivity extends Activity {
     }
 
     private void syncList() {
-        hint.setText(getString(R.string.syncing));
         new Thread(new Runnable() {
             @Override
             public void run() {
@@ -770,21 +751,6 @@ public class MainActivity extends Activity {
         tvApp.setText("v" + st.appVer + " · " + getString(R.string.mod_installed));
         tvApp.setTextColor(Ui.OK);
 
-        StringBuilder hintText = new StringBuilder();
-        if (!st.kmodInst) {
-            hintText.append(getString(R.string.hint_no_kmod));
-        } else if (st.kmodDis) {
-            hintText.append(getString(R.string.hint_kmod_disabled));
-        } else if (!st.kmodOk && st.error != null) {
-            hintText.append(getString(R.string.hint_no_state, String.valueOf(st.error)));
-        } else if (!st.kmodOk) {
-            hintText.append(getString(R.string.hint_no_kmod));
-        }
-        if (st.nativeInst && st.nativeDis) {
-              if (hintText.length() > 0) hintText.append("\n");
-            hintText.append(getString(R.string.hint_native_disabled));
-        }
-        hint.setText(hintText.toString());
     }
 
     /** Configured entry that is not in the kernel list: no per-row status, no delete. */
