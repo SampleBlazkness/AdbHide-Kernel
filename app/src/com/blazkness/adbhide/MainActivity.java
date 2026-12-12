@@ -4,8 +4,10 @@ import android.app.Activity;
 import android.app.AlertDialog;
 import android.graphics.Typeface;
 import android.os.Build;
+import android.content.ContentValues;
 import android.content.Intent;
 import android.os.Bundle;
+import android.os.Environment;
 import java.io.FileInputStream;
 import android.os.Looper;
 import android.os.Handler;
@@ -586,15 +588,10 @@ public class MainActivity extends Activity {
 
     private void shareLog() {
         try {
-            java.io.File dir = new java.io.File(getCacheDir(), "share");
-            dir.mkdirs();
-            java.io.File dst = new java.io.File(dir, "adbhide.log");
-            copyFile(Logger.currentFile(this), dst);
-            android.net.Uri uri = new android.net.Uri.Builder()
-                    .scheme("content")
-                    .authority(LogShareProvider.AUTHORITY)
-                    .appendPath("adbhide.log")
-                    .build();
+            android.net.Uri uri = publishLog();
+            if (uri == null) {
+                return;
+            }
             Intent send = new Intent(Intent.ACTION_SEND);
             send.setType("text/plain");
             send.putExtra(Intent.EXTRA_STREAM, uri);
@@ -603,6 +600,53 @@ public class MainActivity extends Activity {
         } catch (Throwable t) {
             Logger.log(this, "share failed: " + t);
         }
+    }
+
+    /** Copies the log to Download/AdbHide and returns a shareable URI. */
+    private android.net.Uri publishLog() throws java.io.IOException {
+        String name = "adbhide-"
+                + new java.text.SimpleDateFormat("yyyyMMdd-HHmmss", java.util.Locale.US)
+                .format(new java.util.Date()) + ".log";
+        if (Build.VERSION.SDK_INT >= 29) {
+            ContentValues values = new ContentValues();
+            values.put(android.provider.MediaStore.MediaColumns.DISPLAY_NAME, name);
+            values.put(android.provider.MediaStore.MediaColumns.MIME_TYPE, "text/plain");
+            values.put(android.provider.MediaStore.MediaColumns.RELATIVE_PATH,
+                    Environment.DIRECTORY_DOWNLOADS + "/AdbHide");
+            android.net.Uri uri = getContentResolver().insert(
+                    android.provider.MediaStore.Downloads.EXTERNAL_CONTENT_URI, values);
+            if (uri == null) {
+                return null;
+            }
+            java.io.OutputStream os = getContentResolver().openOutputStream(uri);
+            copyStream(Logger.currentFile(this), os);
+            values.clear();
+            values.put(android.provider.MediaStore.MediaColumns.IS_PENDING, 0);
+            getContentResolver().update(uri, values, null, null);
+            Logger.log(this, "log published to Download/AdbHide/" + name);
+            return uri;
+        }
+        java.io.File dir = new java.io.File(getCacheDir(), "share");
+        dir.mkdirs();
+        java.io.File dst = new java.io.File(dir, "adbhide.log");
+        copyFile(Logger.currentFile(this), dst);
+        return new android.net.Uri.Builder()
+                .scheme("content")
+                .authority(LogShareProvider.AUTHORITY)
+                .appendPath("adbhide.log")
+                .build();
+    }
+
+    private static void copyStream(java.io.File src, java.io.OutputStream out)
+            throws java.io.IOException {
+        java.io.FileInputStream in = new java.io.FileInputStream(src);
+        byte[] buf = new byte[8192];
+        int n;
+        while ((n = in.read(buf)) > 0) {
+            out.write(buf, 0, n);
+        }
+        in.close();
+        out.close();
     }
 
     private static void copyFile(java.io.File src, java.io.File dst) throws java.io.IOException {
