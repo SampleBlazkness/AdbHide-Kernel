@@ -13,6 +13,7 @@
     <string name="reads_format">Values read here: adb=%1$s dev=%2$s wifi=%3$s</string>
     <string name="title_kernel">Kernel hiding</string>
     <string name="manage_apps">Manage apps</string>
+    <string name="import_list">Import list</string>
     <string name="summary_format">%1$d app(s) · %2$d active · %3$d unresolved</string>
     <string name="missing_title">Not applied (package missing)</string>
     <string name="pkg_missing">Package not installed, not applied</string>

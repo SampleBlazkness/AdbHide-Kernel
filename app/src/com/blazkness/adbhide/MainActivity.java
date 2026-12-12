@@ -31,11 +31,16 @@ import java.util.Map;
 
 public class MainActivity extends Activity {
 
-    private static final String SCRIPT = "echo SU=1\np=/proc/adbhide_kmod\n" +
+    private static final String SCRIPT = "echo SU=1\n" +
+            "p=/proc/adbhide_kmod\n" +
+            "M=/data/adb/modules/adbhide\n" +
+            "[ -d $M ] || M=/data/adb/modules/adbhide_kmod\n" +
+            "N=/data/adb/modules/adbhide_native\n" +
+            "[ -f $M/zygisk/arm64-v8a.so ] && N=$M\n" +
             "echo KMOD=$([ -r $p ] && echo 1 || echo 0)\n" +
-            "echo KMODINST=$([ -d /data/adb/modules/adbhide_kmod ] && echo 1 || echo 0)\n" +
-            "echo KMODDIS=$([ -f /data/adb/modules/adbhide_kmod/disable ] && echo 1 || echo 0)\n" +
-            "echo KMODVER=$(sed -n 's/^version=//p' /data/adb/modules/adbhide_kmod/module.prop 2>/dev/null)\n" +
+            "echo KMODINST=$([ -d $M ] && echo 1 || echo 0)\n" +
+            "echo KMODDIS=$([ -f $M/disable ] && echo 1 || echo 0)\n" +
+            "echo KMODVER=$(sed -n 's/^version=//p' $M/module.prop 2>/dev/null)\n" +
             "if [ -r $p ]; then\n" +
             "  echo KVER=$(head -n1 $p | cut -d' ' -f2)\n" +
             "  echo KREDIR=$(sed -n 's/^redirect //p' $p)\n" +
@@ -43,10 +48,10 @@ public class MainActivity extends Activity {
             "  echo KCOUNTERS=$(sed -n 's/^counters //p' $p)\n" +
             "  echo KTARGETS=$(sed -n 's/^targets [0-9]*://p' $p)\n" +
             "fi\n" +
-            "echo NATIVEINST=$([ -d /data/adb/modules/adbhide_native ] && echo 1 || echo 0)\n" +
-            "echo NATIVEDIS=$([ -f /data/adb/modules/adbhide_native/disable ] && echo 1 || echo 0)\n" +
-            "echo NATIVE=$([ -f /data/adb/modules/adbhide_native/zygisk/arm64-v8a.so ] && echo 1 || echo 0)\n" +
-            "echo NATIVEVER=$(sed -n 's/^version=//p' /data/adb/modules/adbhide_native/module.prop 2>/dev/null)\n" +
+            "echo NATIVEINST=$([ -d $N ] && echo 1 || echo 0)\n" +
+            "echo NATIVEDIS=$([ -f $N/disable ] && echo 1 || echo 0)\n" +
+            "echo NATIVE=$([ -f $N/zygisk/arm64-v8a.so ] && echo 1 || echo 0)\n" +
+            "echo NATIVEVER=$(sed -n 's/^version=//p' $N/module.prop 2>/dev/null)\n" +
             "echo UIDS=$(tr '\\n' ' ' < /data/adb/adbhide/uids.txt 2>/dev/null)\n" +
             "echo CONF=$(paste -sd'|' /data/adb/adbhide/blacklist.conf 2>/dev/null)\n" +
             "pf=/data/system/adbhide.props\n" +
@@ -59,6 +64,10 @@ public class MainActivity extends Activity {
             "echo MDNS=$(iptables -S ADBHIDE_MDNS_G 2>/dev/null | grep -c string)\n" +
             "echo MDNS6=$(ip6tables -S ADBHIDE_MDNS_G 2>/dev/null | grep -c string)\n" +
             "";
+
+    private static final String SYNC_CMD =
+            "sh /data/adb/modules/adbhide/sync.sh 2>/dev/null || "
+                    + "sh /data/adb/modules/adbhide_kmod/sync.sh";
 
     private static final String[] DEFAULT_PKGS = {
             "com.eltavine.duckdetector",
@@ -420,6 +429,16 @@ public class MainActivity extends Activity {
         });
         actions.addView(manage, new LinearLayout.LayoutParams(0,
                 LinearLayout.LayoutParams.WRAP_CONTENT, 1f));
+
+        TextView imp = Ui.action(this, getString(R.string.import_list), false);
+        imp.setOnClickListener(new View.OnClickListener() {
+            @Override
+            public void onClick(View v) {
+                importBackup();
+            }
+        });
+        actions.addView(imp, new LinearLayout.LayoutParams(0,
+                LinearLayout.LayoutParams.WRAP_CONTENT, 1f));
         card.addView(actions);
 
         return card;
@@ -535,6 +554,34 @@ public class MainActivity extends Activity {
 
     // -------------------------------------------------------------- data/io
 
+    /** Imports package names from the cleanup script's backup file. */
+    private void importBackup() {
+        hint.setText(getString(R.string.syncing));
+        new Thread(new Runnable() {
+            @Override
+            public void run() {
+                String cmd = "B=/sdcard/Download/adbhide_list_backup.txt\n"
+                        + "if [ ! -f $B ]; then exit 3; fi\n"
+                        + "mkdir -p /data/adb/adbhide\n"
+                        + "touch /data/adb/adbhide/blacklist.conf\n"
+                        + "tr -d '\\r' < $B | sed -e 's/^package://' -e '/^#/d' -e '/^$/d' | while read p; do\n"
+                        + "  grep -qx \"$p\" /data/adb/adbhide/blacklist.conf || echo \"$p\" >> /data/adb/adbhide/blacklist.conf\n"
+                        + "done\n"
+                        + SYNC_CMD + "\n";
+                try {
+                    Runtime.getRuntime().exec(new String[]{"su", "-c", cmd}).waitFor();
+                } catch (Throwable ignored) {
+                }
+                runOnUiThread(new Runnable() {
+                    @Override
+                    public void run() {
+                        refresh();
+                    }
+                });
+            }
+        }).start();
+    }
+
     private void syncList() {
         hint.setText(getString(R.string.syncing));
         new Thread(new Runnable() {
@@ -542,7 +589,7 @@ public class MainActivity extends Activity {
             public void run() {
                 try {
                     Runtime.getRuntime().exec(new String[]{"su", "-c",
-                            "sh /data/adb/modules/adbhide_kmod/sync.sh"}).waitFor();
+                            SYNC_CMD}).waitFor();
                 } catch (Throwable ignored) {
                 }
                 runOnUiThread(new Runnable() {
@@ -845,7 +892,7 @@ public class MainActivity extends Activity {
         sb.append(" > $f\n");
         sb.append("  chmod 600 $f\n");
         sb.append("fi\n");
-        sb.append("sh /data/adb/modules/adbhide_kmod/sync.sh\n");
+        sb.append(SYNC_CMD).append("\n");
         try {
             Runtime.getRuntime().exec(new String[]{"su", "-c", sb.toString()}).waitFor();
         } catch (Throwable ignored) {
@@ -1138,7 +1185,7 @@ public class MainActivity extends Activity {
         try {
             Runtime.getRuntime().exec(new String[]{"su", "-c",
                     "sed -i '/^" + pkg + "$/d' /data/adb/adbhide/blacklist.conf; "
-                            + "sh /data/adb/modules/adbhide_kmod/sync.sh"}).waitFor();
+                            + SYNC_CMD}).waitFor();
         } catch (Throwable ignored) {
         }
         refresh();

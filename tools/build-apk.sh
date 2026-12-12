@@ -24,8 +24,8 @@ PLATFORM="$(ls -d "$SDK/platforms"/android-* 2>/dev/null | sort -V | tail -1)/an
 ROOT="$(cd "$(dirname "$0")/.." && { pwd -W 2>/dev/null || pwd; })"
 APP="$ROOT/app"
 OUT="$ROOT/build/apk"
-VERSION_NAME="1.3.1"
-VERSION_CODE=30
+VERSION_NAME="1.3.2"
+VERSION_CODE=31
 
 rm -rf "$OUT"
 mkdir -p "$OUT/stubs-classes" "$OUT/classes" "$OUT/gen" "$OUT/dex" "$ROOT/dist"
