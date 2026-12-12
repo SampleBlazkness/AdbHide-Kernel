@@ -93,6 +93,184 @@ static bool inode_is_sock(struct inode *inode)
 	return false;
 }
 
+/* ------------------------------------------------------------ hidden paths */
+
+/*
+ * Files listed in hide_paths are invisible to target uids: open() is failed
+ * (any descriptor already created is closed), stat()/statx() return ENOENT and
+ * readdir() drops the record. Matching walks the dentry names, so there is no
+ * path building, no mount namespace and no per-app mount.
+ */
+
+#define AB_HIDE_MAX 8
+
+struct ab_hide_rule {
+	char full[160];
+	char name[64];
+	char parent[72];
+	char grand[72];
+};
+
+static struct ab_hide_rule hide_rules[AB_HIDE_MAX];
+static int hide_rule_count;
+
+static char *hide_paths = "";
+module_param(hide_paths, charp, 0444);
+MODULE_PARM_DESC(hide_paths, "Comma-separated absolute paths hidden from target uids");
+
+static void hide_rules_parse(void)
+{
+	char *buf, *cur;
+
+	hide_rule_count = 0;
+	if (!hide_paths || !*hide_paths)
+		return;
+	buf = kstrdup(hide_paths, GFP_KERNEL);
+	if (!buf)
+		return;
+
+	cur = buf;
+	while (cur && *cur && hide_rule_count < AB_HIDE_MAX) {
+		char *comma = strchr(cur, ',');
+		struct ab_hide_rule *r;
+		char *last, *prev;
+
+		if (comma)
+			*comma = '\0';
+		if (*cur != '/')
+			goto next;
+
+		r = &hide_rules[hide_rule_count];
+		memset(r, 0, sizeof(*r));
+		strscpy(r->full, cur, sizeof(r->full));
+
+		last = strrchr(cur, '/');
+		if (!last)
+			goto next;
+		strscpy(r->name, last + 1, sizeof(r->name));
+		*last = '\0';
+
+		prev = strrchr(cur, '/');
+		if (prev) {
+			strscpy(r->parent, prev + 1, sizeof(r->parent));
+			*prev = '\0';
+			{
+				char *prev2 = strrchr(cur, '/');
+
+				if (prev2)
+					strscpy(r->grand, prev2 + 1, sizeof(r->grand));
+			}
+		}
+		if (r->name[0] && r->parent[0])
+			hide_rule_count++;
+next:
+		cur = comma ? comma + 1 : NULL;
+	}
+	kfree(buf);
+	pr_info("adbhide_kmod: %d hidden path rule(s)\n", hide_rule_count);
+}
+
+static bool dentry_is_hidden(const struct dentry *d)
+{
+	int i;
+
+	if (!d || !d->d_parent)
+		return false;
+	for (i = 0; i < hide_rule_count; i++) {
+		const struct ab_hide_rule *r = &hide_rules[i];
+
+		if (!name_is(d->d_name.name, d->d_name.len, r->name))
+			continue;
+		if (!name_is(d->d_parent->d_name.name, d->d_parent->d_name.len,
+			     r->parent))
+			continue;
+		if (r->grand[0]) {
+			if (!d->d_parent->d_parent)
+				continue;
+			if (!name_is(d->d_parent->d_parent->d_name.name,
+				     d->d_parent->d_parent->d_name.len, r->grand))
+				continue;
+		}
+		return true;
+	}
+	return false;
+}
+
+static bool path_is_hidden(const char *path)
+{
+	int i;
+
+	if (!path)
+		return false;
+	for (i = 0; i < hide_rule_count; i++) {
+		if (!strcmp(path, hide_rules[i].full))
+			return true;
+	}
+	return false;
+}
+
+static bool name_is_hidden(const char *name)
+{
+	int i;
+
+	for (i = 0; i < hide_rule_count; i++) {
+		if (!strcmp(name, hide_rules[i].name))
+			return true;
+	}
+	return false;
+}
+
+/* ------------------------------------------------- hidden path: open() */
+
+/*
+ * do_dentry_open() calls security_file_open() after the file is set up and
+ * closes it again when the hook fails, so overriding a success here denies the
+ * open without leaking a descriptor. Doing the same in vfs_open() would need
+ * filp_close() from a kretprobe handler, which can sleep.
+ */
+
+struct fopen_data {
+	bool hide;
+};
+
+static int file_open_entry(struct kretprobe_instance *ri, struct pt_regs *regs)
+{
+	struct fopen_data *d = (struct fopen_data *)ri->data;
+	struct file *file = (struct file *)regs_get_kernel_argument(regs, 0);
+
+	d->hide = false;
+	if (!hide_rule_count)
+		return 0;
+	if (!adbhide_target_count() || !adbhide_uid_is_target(adbhide_uid_now()))
+		return 0;
+	if (!file || !file->f_path.dentry)
+		return 0;
+	d->hide = dentry_is_hidden(file->f_path.dentry);
+	return 0;
+}
+
+static int file_open_ret(struct kretprobe_instance *ri, struct pt_regs *regs)
+{
+	struct fopen_data *d = (struct fopen_data *)ri->data;
+
+	if (d->hide && (long)regs_return_value(regs) == 0) {
+		regs_set_return_value(regs, -ENOENT);
+		adbhide_counter_bump(CNT_SOCK_HIDDEN);
+		adbhide_event_add("file", "hidden");
+	}
+	return 0;
+}
+
+static struct kretprobe file_open_krp = {
+	.kp.symbol_name = "security_file_open",
+	.entry_handler = file_open_entry,
+	.handler = file_open_ret,
+	.data_size = sizeof(struct fopen_data),
+	.maxactive = 64,
+};
+
+static bool file_open_active;
+
 /* ---------------------------------------------------------------- adbd file */
 
 struct open_data {
@@ -111,12 +289,12 @@ static int vfs_open_entry(struct kretprobe_instance *ri, struct pt_regs *regs)
 		return 0;
 	if (!path || !path->dentry || !path->dentry->d_parent)
 		return 0;
-	if (!sock_name_is(path->dentry->d_name.name, path->dentry->d_name.len))
+	if (sock_name_is(path->dentry->d_name.name, path->dentry->d_name.len) &&
+	    name_is(path->dentry->d_parent->d_name.name,
+		    path->dentry->d_parent->d_name.len, "socket")) {
+		d->hit = true;
 		return 0;
-	if (!name_is(path->dentry->d_parent->d_name.name,
-		     path->dentry->d_parent->d_name.len, "socket"))
-		return 0;
-	d->hit = true;
+	}
 	return 0;
 }
 
@@ -169,9 +347,10 @@ static int vfs_statx_entry(struct kretprobe_instance *ri, struct pt_regs *regs)
 	fn = (struct filename *)regs_get_kernel_argument(regs, 1);
 	if (!fn || IS_ERR(fn) || !fn->name)
 		return 0;
-	if (!sock_path_is(fn->name))
+	if (path_is_hidden(fn->name) || sock_path_is(fn->name)) {
+		d->hit = true;
 		return 0;
-	d->hit = true;
+	}
 	return 0;
 }
 
@@ -189,7 +368,8 @@ static int vfs_getattr_entry(struct kretprobe_instance *ri, struct pt_regs *regs
 		return 0;
 
 	path = (struct path *)regs_get_kernel_argument(regs, 0);
-	d->hit = socket_adbd_path(path);
+	d->hit = socket_adbd_path(path) ||
+		 (path && path->dentry && dentry_is_hidden(path->dentry));
 	return 0;
 }
 
@@ -338,7 +518,7 @@ static int gd_ret(struct kretprobe_instance *ri, struct pt_regs *regs)
 
 		if (reclen < 19 || off + reclen > n)
 			break;
-		if (sock_name_is(name, strlen(name))) {
+		if (sock_name_is(name, strlen(name)) || name_is_hidden(name)) {
 			changed = true;
 			off += reclen;
 			continue;
@@ -669,6 +849,7 @@ int adbhide_sockets_init(void)
 	int r;
 
 	sock_active = true;
+	hide_rules_parse();
 	INIT_DELAYED_WORK(&adbd_resolve_work, adbd_resolve);
 	schedule_delayed_work(&adbd_resolve_work, 0);
 
@@ -719,6 +900,16 @@ int adbhide_sockets_init(void)
 	r = register_kretprobe(&lsm_connect_krp);
 	if (r)
 		pr_warn("adbhide_kmod: security_socket_connect probe failed: %d\n", r);
+	if (hide_rule_count) {
+		r = register_kretprobe(&file_open_krp);
+		if (r) {
+			pr_warn("adbhide_kmod: security_file_open probe failed: %d\n", r);
+		} else {
+			file_open_active = true;
+			pr_info("adbhide_kmod: %d hidden path rule(s) active\n",
+				hide_rule_count);
+		}
+	}
 
 	pr_info("adbhide_kmod: socket hiding %s\n", sock_active ? "on" : "off");
 	return sock_active ? 0 : -ENOENT;
@@ -751,6 +942,8 @@ void adbhide_sockets_exit(void)
 		unregister_kretprobe(&dgram_connect_krp);
 	if (lsm_connect_krp.kp.addr)
 		unregister_kretprobe(&lsm_connect_krp);
+	if (file_open_active)
+		unregister_kretprobe(&file_open_krp);
 	sock_active = false;
 }
 

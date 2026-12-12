@@ -40,6 +40,13 @@ REQ="redirect=1 $(mk_req)"
 _p=$(adbhide_detect_port 2>/dev/null)
 case "$_p" in ''|*[!0-9]*) _p=5555;; esac
 REQ="$REQ adb_port=$_p"
+# Extra files that must stay invisible to the selected apps (one absolute
+# path per line, max 8). Used for the StrongBox VINTF fragments.
+HIDE_LIST=/data/adb/adbhide/hide.list
+if [ -f "$HIDE_LIST" ]; then
+    _h=$(grep -v '^[[:space:]]*#' "$HIDE_LIST" | grep '^/' | head -8 | tr '\n' ',' | sed 's/,$//')
+    [ -n "$_h" ] && REQ="$REQ hide_paths=$_h"
+fi
 echo "$(date) loading ko with: $REQ" >>"$LOG"
 
 if [ -x /data/adb/ksud ]; then
