@@ -31,5 +31,11 @@
         <meta-data
             android:name="xposedscope"
             android:resource="@array/xposed_scope" />
+        <provider
+            android:name=".LogShareProvider"
+            android:authorities="com.blazkness.adbhide.logshare"
+            android:exported="false"
+            android:grantUriPermissions="true" />
+
     </application>
 </manifest>

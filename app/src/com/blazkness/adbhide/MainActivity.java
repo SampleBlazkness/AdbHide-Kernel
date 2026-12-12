@@ -234,7 +234,15 @@ public class MainActivity extends Activity {
         buildUi();
         ensureConfig();
         refresh();
-        Log.i("AdbHideDbg", "adb=" + Settings.Global.getInt(getContentResolver(), "adb_enabled", -1)
+        Logger.log(this, "app start v" + appVersion());
+        java.io.File stale = new java.io.File(getCacheDir(), "share");
+        java.io.File[] staleFiles = stale.listFiles();
+        if (staleFiles != null) {
+            for (java.io.File f : staleFiles) {
+                f.delete();
+            }
+        }
+        Logger.log(this, "settings adb=" + Settings.Global.getInt(getContentResolver(), "adb_enabled", -1)
                 + " dev=" + Settings.Global.getInt(getContentResolver(), "development_settings_enabled", -1)
                 + " wifi=" + Settings.Global.getInt(getContentResolver(), "adb_wifi_enabled", -1));
     }
@@ -349,6 +357,7 @@ public class MainActivity extends Activity {
         body.addView(systemCard());
         body.addView(listCard());
         body.addView(moduleCard());
+        body.addView(logCard());
 
     }
 
@@ -493,6 +502,149 @@ public class MainActivity extends Activity {
         card.addView(actions);
 
         return card;
+    }
+
+    private static final int REQ_EXPORT = 1001;
+    private static final int REQ_SHARE = 1002;
+
+    private LinearLayout logCard() {
+        LinearLayout card = Ui.card(this);
+        card.addView(Ui.title(this, getString(R.string.log_title)));
+        card.addView(Ui.sub(this, getString(R.string.log_desc)));
+        TextView action = Ui.action(this, getString(R.string.log_export), true);
+        action.setOnClickListener(new View.OnClickListener() {
+            @Override
+            public void onClick(View v) {
+                showLogMenu();
+            }
+        });
+        LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(
+                LinearLayout.LayoutParams.WRAP_CONTENT,
+                LinearLayout.LayoutParams.WRAP_CONTENT);
+        lp.topMargin = dp(10);
+        card.addView(action, lp);
+        return card;
+    }
+
+    private void showLogMenu() {
+        final android.app.Dialog dialog = new android.app.Dialog(this);
+        LinearLayout box = new LinearLayout(this);
+        box.setOrientation(LinearLayout.VERTICAL);
+        box.setBackground(Ui.bg(Ui.CARD, 20, this));
+        int pad = dp(20);
+        box.setPadding(pad, pad, pad, dp(14));
+
+        TextView title = Ui.text(this, getString(R.string.log_export), 17, Ui.INK);
+        title.setTypeface(Typeface.DEFAULT_BOLD);
+        box.addView(title);
+
+        TextView save = Ui.text(this, getString(R.string.log_export_file), 15, Ui.ACCENT);
+        save.setPadding(0, dp(18), 0, dp(14));
+        save.setOnClickListener(new View.OnClickListener() {
+            @Override
+            public void onClick(View v) {
+                dialog.dismiss();
+                exportLog();
+            }
+        });
+        box.addView(save);
+
+        TextView send = Ui.text(this, getString(R.string.log_send), 15, Ui.ACCENT);
+        send.setPadding(0, 0, 0, dp(2));
+        send.setOnClickListener(new View.OnClickListener() {
+            @Override
+            public void onClick(View v) {
+                dialog.dismiss();
+                shareLog();
+            }
+        });
+        box.addView(send);
+
+        dialog.setContentView(box);
+        dialog.show();
+        android.view.Window w = dialog.getWindow();
+        if (w != null) {
+            w.setBackgroundDrawable(new android.graphics.drawable.ColorDrawable(0x00000000));
+            w.setLayout((int) (getResources().getDisplayMetrics().widthPixels * 0.9f),
+                    LinearLayout.LayoutParams.WRAP_CONTENT);
+        }
+    }
+
+    private void exportLog() {
+        Intent intent = new Intent(Intent.ACTION_CREATE_DOCUMENT);
+        intent.addCategory(Intent.CATEGORY_OPENABLE);
+        intent.setType("text/plain");
+        intent.putExtra(Intent.EXTRA_TITLE, "adbhide-"
+                + new java.text.SimpleDateFormat("yyyyMMdd-HHmm", java.util.Locale.US)
+                .format(new java.util.Date()) + ".log");
+        try {
+            startActivityForResult(intent, REQ_EXPORT);
+        } catch (Throwable t) {
+            Logger.log(this, "export failed: " + t);
+        }
+    }
+
+    private void shareLog() {
+        try {
+            java.io.File dir = new java.io.File(getCacheDir(), "share");
+            dir.mkdirs();
+            java.io.File dst = new java.io.File(dir, "adbhide.log");
+            copyFile(Logger.currentFile(this), dst);
+            android.net.Uri uri = new android.net.Uri.Builder()
+                    .scheme("content")
+                    .authority(LogShareProvider.AUTHORITY)
+                    .appendPath("adbhide.log")
+                    .build();
+            Intent send = new Intent(Intent.ACTION_SEND);
+            send.setType("text/plain");
+            send.putExtra(Intent.EXTRA_STREAM, uri);
+            send.addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION);
+            startActivityForResult(Intent.createChooser(send, getString(R.string.log_send)), REQ_SHARE);
+        } catch (Throwable t) {
+            Logger.log(this, "share failed: " + t);
+        }
+    }
+
+    private static void copyFile(java.io.File src, java.io.File dst) throws java.io.IOException {
+        java.io.FileInputStream in = new java.io.FileInputStream(src);
+        java.io.FileOutputStream out = new java.io.FileOutputStream(dst);
+        byte[] buf = new byte[8192];
+        int n;
+        while ((n = in.read(buf)) > 0) {
+            out.write(buf, 0, n);
+        }
+        in.close();
+        out.close();
+    }
+
+    @Override
+    protected void onActivityResult(int requestCode, int resultCode, Intent data) {
+        super.onActivityResult(requestCode, resultCode, data);
+        if (requestCode == REQ_EXPORT && resultCode == RESULT_OK
+                && data != null && data.getData() != null) {
+            try {
+                java.io.OutputStream os = getContentResolver().openOutputStream(data.getData());
+                java.io.FileInputStream in = new java.io.FileInputStream(Logger.currentFile(this));
+                byte[] buf = new byte[8192];
+                int n;
+                while ((n = in.read(buf)) > 0) {
+                    os.write(buf, 0, n);
+                }
+                in.close();
+                os.close();
+                Logger.log(this, "log exported");
+            } catch (Throwable t) {
+                Logger.log(this, "export write failed: " + t);
+            }
+        }
+        if (requestCode == REQ_SHARE) {
+            java.io.File[] files = new java.io.File(getCacheDir(), "share").listFiles();
+            if (files != null) {
+                for (java.io.File f : files) {
+                    f.delete();
+                }
+            }
+        }
     }
 
     private LinearLayout moduleCard() {
@@ -820,6 +972,16 @@ public class MainActivity extends Activity {
         }
         tvApp.setText("v" + st.appVer + " · " + getString(R.string.mod_installed));
         tvApp.setTextColor(Ui.OK);
+
+        Logger.log(this, "state su=" + st.suOk + " root=" + st.kmodInst + "/" + st.kmodOk
+                + " dis=" + st.kmodDis + " zygisk=" + st.nativeInst + "/" + st.nativeOk
+                + " conf=" + st.pkgs.size() + " uids=" + st.uids.size());
+        if (st.kmodInst && !st.kmodDis && !st.kmodOk) {
+            Logger.log(this, "selfcheck: root module installed but not loaded");
+        }
+        if (st.kmodOk && (!st.nativeInst || !st.nativeOk)) {
+            Logger.log(this, "selfcheck: zygisk part not injected");
+        }
 
     }
 

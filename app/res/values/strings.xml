@@ -69,4 +69,9 @@
     <string name="pkg_inactive_kernel">已配置，内核层未运行，未写入内核</string>
     <string name="pkg_inactive_lsposed">已配置，LSPosed 层未生效，内核名单已清空</string>
     <string name="hint_native_disabled">Native 模块已禁用：在内核模块管理器里启用后重启</string>
+    <string name="log_title">日志</string>
+    <string name="log_desc">记录模块状态和错误，只保存在本机</string>
+    <string name="log_export">导出日志</string>
+    <string name="log_export_file">导出到文件</string>
+    <string name="log_send">发送</string>
 </resources>
