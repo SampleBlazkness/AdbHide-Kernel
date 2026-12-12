@@ -10,7 +10,11 @@ CONF=/data/adb/adbhide/blacklist.conf
 UIDS=/data/adb/adbhide/uids.txt
 
 LIST=""
+CONF_OK=0
+CONF_HAS=0
+PM_OK=0
 if [ -r "$CONF" ]; then
+    CONF_OK=1
     # pm may not answer yet when service.sh runs; wait for it
     i=0
     PM_LIST=""
@@ -20,10 +24,12 @@ if [ -r "$CONF" ]; then
         i=$((i + 1))
         sleep 5
     done
+    [ -n "$PM_LIST" ] && PM_OK=1
     while IFS= read -r line; do
         case "$line" in ''|'#'*) continue;; esac
-        pkg=$(echo "$line" | tr -d ' \r')
+        pkg=$(echo "$line" | tr -d ' ')
         [ -n "$pkg" ] || continue
+        CONF_HAS=1
         uids=$(echo "$PM_LIST" | sed -n "s/^package:$pkg uid:\([0-9,]*\)$/\\1/p" | head -n1)
         if [ -n "$uids" ]; then
             for u in $(echo "$uids" | tr ',' ' '); do
@@ -47,9 +53,13 @@ pm list packages 2>/dev/null | grep -q "^package:com.blazkness.adbhide$" && APP_
 if [ "$APP_OK" = 0 ] || [ -f /data/adb/adbhide/disabled ]; then
     LIST=""
     echo "$(date) sync: hiding disabled, kernel list cleared" >>"$LOG"
-elif [ -z "$LIST" ] && [ -s /data/adb/adbhide/uids.last ]; then
+elif [ -z "$LIST" ] && [ -s /data/adb/adbhide/uids.last ] &&
+        { [ "$CONF_OK" = 0 ] || { [ "$CONF_HAS" = 1 ] && [ "$PM_OK" = 0 ]; }; }; then
+    # Only a missing/unreadable config or an unanswered pm falls back to the
+    # last good list. An existing config with no entries means the user cleared
+    # the list on purpose, and that has to clear the kernel list too.
     LIST=$(tr '\n' ',' </data/adb/adbhide/uids.last | sed 's/,$//')
-    echo "$(date) sync: blacklist resolved empty, keeping last list [$LIST]" >>"$LOG"
+    echo "$(date) sync: blacklist unavailable, keeping last list [$LIST]" >>"$LOG"
 fi
 
 TMP="$UIDS.tmp"
