@@ -362,7 +362,7 @@ public class MainActivity extends Activity {
         int pad = dp(20);
         box.setPadding(pad, pad, pad, dp(10));
 
-        TextView title = Ui.text(this, getString(R.string.title_kernel), 17, Ui.INK);
+        TextView title = Ui.text(this, getString(R.string.hide_info_title), 17, Ui.INK);
         title.setTypeface(Typeface.DEFAULT_BOLD);
         box.addView(title);
 

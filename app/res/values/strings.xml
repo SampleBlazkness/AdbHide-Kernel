@@ -12,9 +12,10 @@
     <string name="opt_wifi">无线调试</string>
     <string name="reads_format">本应用读到的值：adb=%1$s dev=%2$s wifi=%3$s</string>
     <string name="title_kernel">指定应用隐藏</string>
-    <string name="apps_info">系统设置是全局的：只伪造应用读到的开发者选项、USB 调试和无线调试值。
+    <string name="hide_info_title">隐藏说明</string>
+    <string name="apps_info">“系统设置”是全局的，大部分应用开启后即可通过检测。
 
-指定应用隐藏只对名单内的应用生效：隐藏 adbd 的 socket、/proc/net 记录和相关属性；名单外的应用读到的仍是真实状态。</string>
+“指定应用隐藏”针对检测更深入的应用，例如 Duck Detector：只对名单内的应用隐藏 adbd 的 socket、/proc/net 记录和相关属性。</string>
     <string name="manage_apps">管理应用</string>
     <string name="import_list">导入名单</string>
     <string name="summary_format">%1$d 个应用 · %2$d 生效 · %3$d 无法解析</string>
