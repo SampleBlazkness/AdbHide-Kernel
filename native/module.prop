@@ -1,6 +1,6 @@
 id=adbhide_native
 name=AdbHide Native
-version=v1.0.2
-versionCode=12
+version=v1.0.3
+versionCode=13
 author=Blazkness
 description=In-process property spoofing for blacklisted uids (Zygisk). Covers SystemProperties reflection and native libc reads that inherit the zygote property mapping.

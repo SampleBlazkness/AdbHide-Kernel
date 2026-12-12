@@ -217,13 +217,24 @@ public class MainHook implements IXposedHookLoadPackage {
         XposedBridge.log(TAG + ": USB_STATE hook installed");
     }
 
+    private static final String[] SETTINGS_PROVIDERS = {
+            "com.android.providers.settings.SettingsProvider",
+            "com.android.providers.settings.hwext.HnSettingsProvider",
+            "com.android.providers.settings.HwSettingsProvider",
+    };
+
     private void hookSettingsProvider(XC_LoadPackage.LoadPackageParam lp) {
-        Class<?> provider;
-        try {
-            provider = Class.forName("com.android.providers.settings.SettingsProvider",
-                    false, lp.classLoader);
-        } catch (Throwable t) {
-            XposedBridge.log(TAG + ": SettingsProvider not found: " + t);
+        Class<?> provider = null;
+        for (String name : SETTINGS_PROVIDERS) {
+            try {
+                provider = Class.forName(name, false, lp.classLoader);
+                XposedBridge.log(TAG + ": settings provider " + name);
+                break;
+            } catch (Throwable ignored) {
+            }
+        }
+        if (provider == null) {
+            XposedBridge.log(TAG + ": no settings provider class found");
             return;
         }
 
