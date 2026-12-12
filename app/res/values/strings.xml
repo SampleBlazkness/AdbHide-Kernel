@@ -31,12 +31,12 @@
     <string name="title_wireless">无线调试</string>
     <string name="wireless_desc">自动发现已关闭（隐藏需要），手动连接仍然可用</string>
     <string name="wireless_cmd">adb pair IP:端口 配对码\nadb connect IP:端口</string>
-    <string name="title_modules">子模块</string>
+    <string name="title_modules">模块状态</string>
     <string name="mod_kernel">内核模块</string>
     <string name="mod_native">Native 模块</string>
-    <string name="mod_merged">隐藏模块</string>
+    <string name="mod_merged">root 模块</string>
     <string name="mod_partial">已加载 · Native 未注入</string>
-    <string name="mod_manager">管理器</string>
+    <string name="mod_manager">LSPosed 模块（本管理器）</string>
     <string name="not_loaded">未启用</string>
     <string name="check_update">检查更新</string>
     <string name="update_idle">未检查更新</string>

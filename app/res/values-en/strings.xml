@@ -31,12 +31,12 @@
     <string name="title_wireless">Wireless debugging</string>
     <string name="wireless_desc">Auto-discovery is off (required for hiding); manual connect still works</string>
     <string name="wireless_cmd">adb pair IP:PORT CODE\nadb connect IP:PORT</string>
-    <string name="title_modules">Modules</string>
+    <string name="title_modules">Module status</string>
     <string name="mod_kernel">Kernel module</string>
     <string name="mod_native">Native module</string>
-    <string name="mod_merged">Hiding module</string>
+    <string name="mod_merged">root module</string>
     <string name="mod_partial">Loaded · Native not injected</string>
-    <string name="mod_manager">Manager</string>
+    <string name="mod_manager">LSPosed module (this app)</string>
     <string name="not_loaded">Not loaded</string>
     <string name="check_update">Check</string>
     <string name="update_idle">Not checked yet</string>
