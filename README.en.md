@@ -1,3 +1,5 @@
+It is recommended to install [AltDusB](https://github.com/LSPosed/AltDusB) to carry out various debugging operations without enabling Developer Mode.
+
 # AdbHide-Kernel
 
 [简体中文](README.md) | [English](README.en.md)

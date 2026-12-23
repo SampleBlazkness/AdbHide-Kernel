@@ -1,3 +1,5 @@
+更推荐安装 [AltDusB](https://github.com/LSPosed/AltDusB) 以在不打开开发者模式的情况下进行各类调试操作
+
 # AdbHide-Kernel
 
 [简体中文](README.md) | [English](README.en.md)
