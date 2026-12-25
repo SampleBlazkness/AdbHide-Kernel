@@ -5,7 +5,7 @@
 # newly installed app is covered without a reboot.
 
 MODDIR=${0%/*}
-LOG=/data/adb/adbhide/kmod.log
+. "$MODDIR/log.sh"
 CONF=/data/adb/adbhide/blacklist.conf
 UIDS=/data/adb/adbhide/uids.txt
 
@@ -36,11 +36,11 @@ if [ -r "$CONF" ]; then
                 LIST="${LIST}${LIST:+,}$u"
             done
         else
-            echo "$(date) sync: package not installed: $pkg" >>"$LOG"
+            adb_log sync "package not installed: $pkg"
         fi
     done <"$CONF"
 else
-    echo "$(date) sync: no blacklist.conf" >>"$LOG"
+    adb_log sync "no blacklist.conf"
 fi
 
 # The list is owned by blacklist.conf. Two things must never empty it by
@@ -52,14 +52,14 @@ pm list packages 2>/dev/null | grep -q "^package:com.blazkness.adbhide$" && APP_
 
 if [ "$APP_OK" = 0 ] || [ -f /data/adb/adbhide/disabled ]; then
     LIST=""
-    echo "$(date) sync: hiding disabled, kernel list cleared" >>"$LOG"
+    adb_log sync "hiding disabled, kernel list cleared"
 elif [ -z "$LIST" ] && [ -s /data/adb/adbhide/uids.last ] &&
         { [ "$CONF_OK" = 0 ] || { [ "$CONF_HAS" = 1 ] && [ "$PM_OK" = 0 ]; }; }; then
     # Only a missing/unreadable config or an unanswered pm falls back to the
     # last good list. An existing config with no entries means the user cleared
     # the list on purpose, and that has to clear the kernel list too.
     LIST=$(tr '\n' ',' </data/adb/adbhide/uids.last | sed 's/,$//')
-    echo "$(date) sync: blacklist unavailable, keeping last list [$LIST]" >>"$LOG"
+    adb_log sync "blacklist unavailable, keeping last list [$LIST]"
 fi
 
 TMP="$UIDS.tmp"
@@ -78,10 +78,11 @@ if [ -n "$LIST" ]; then
 fi
 
 if [ -w /proc/adbhide_uids ]; then
-    echo "$LIST" >/proc/adbhide_uids 2>>"$LOG"
-    echo "$(date) sync: applied [$LIST] -> /proc/adbhide_uids" >>"$LOG"
+    echo "$LIST" >/proc/adbhide_uids 2>>"$ADBHIDE_LOG"
+    _eff=$(tr '\n' ',' < /proc/adbhide_uids 2>/dev/null | sed 's/,$//')
+    adb_log sync "configured=[$LIST] applied=[$_eff]"
 else
-    echo "$(date) sync: /proc/adbhide_uids missing, list applies after reboot" >>"$LOG"
+    adb_log sync "/proc/adbhide_uids missing, list applies after boot"
 fi
 
 sh "$MODDIR/rules.sh"
@@ -96,7 +97,7 @@ pm list packages 2>/dev/null | grep -q "^package:com.blazkness.adbhide$" && HAVE
 if [ "$HAVE_APK" = 0 ]; then
     rm -f /data/adb/adbhide/blacklist.conf /data/adb/adbhide/uids.txt
     [ -w /proc/adbhide_uids ] && : > /proc/adbhide_uids
-    echo "$(date) sync: core app missing, config removed" >>"$LOG"
+    adb_log sync "core app missing, config removed"
 fi
 
 set_desc() {

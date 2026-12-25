@@ -96,6 +96,8 @@ make -C kmod strip KERNEL_SRC=/opt/ddk/kdir/android15-6.6
 
 产物为 `kmod/adbhide_kmod.ko`。CI 使用 `ghcr.io/ylarod/ddk-min:android<版本>-<KMI>` 覆盖 7 个 KMI，见 `.github/workflows/build.yml`。
 
+完整的 7 个 KMI + native 封装/打包步骤见 [BUILDING.md](BUILDING.md)。
+
 **Zygisk 模块**：NDK r27c 或更新，打包需要 python3：
 
 ```bash

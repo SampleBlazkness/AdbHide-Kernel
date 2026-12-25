@@ -127,7 +127,7 @@ static int vfs_open_ret(struct kretprobe_instance *ri, struct pt_regs *regs)
 	if (d->hit && (long)regs_return_value(regs) < 0) {
 		regs_set_return_value(regs, -ENOENT);
 		adbhide_counter_bump(CNT_SOCK_HIDDEN);
-		adbhide_event_add("sock", "adbd");
+		adbhide_event_add("sock", "hidden", "adbd");
 	}
 	return 0;
 }
@@ -302,7 +302,7 @@ static int gd_entry(struct kretprobe_instance *ri, struct pt_regs *regs)
 	}
 	d->hit = d->buf && d->count >= 32 && d->count <= 262144;
 	if (d->hit)
-		adbhide_event_add("gd", "hit");
+		adbhide_event_add("getdents", "hidden", "adbd");
 	return 0;
 }
 
@@ -455,7 +455,7 @@ static int unix_seq_ret(struct kretprobe_instance *ri, struct pt_regs *regs)
 	    seq_has(d->seq, d->saved, "jdwp-control")) {
 		d->seq->count = d->saved;
 		adbhide_counter_bump(CNT_UNIX_HIDDEN);
-		adbhide_event_add("unix", "adbd/jdwp");
+		adbhide_event_add("sock", "hidden", "adbd/jdwp");
 	}
 	return 0;
 }
@@ -569,7 +569,7 @@ static int connect_ret(struct kretprobe_instance *ri, struct pt_regs *regs)
 	if (d->hit && (ret == 0 || (d->adbd && ret < 0))) {
 		regs_set_return_value(regs, d->adbd ? -ENOENT : -ECONNREFUSED);
 		adbhide_counter_bump(CNT_UNIX_HIDDEN);
-		adbhide_event_add("unix", d->adbd ? "adbd-connect" : "jdwp-connect");
+		adbhide_event_add("sock", "connect", d->adbd ? "adbd-connect" : "jdwp-connect");
 	}
 	return 0;
 }
@@ -617,7 +617,7 @@ static int lsm_ret(struct kretprobe_instance *ri, struct pt_regs *regs)
 	if (d->hit) {
 		regs_set_return_value(regs, -ENOENT);
 		adbhide_counter_bump(CNT_SOCK_HIDDEN);
-		adbhide_event_add("sock", "adbd-lsm");
+		adbhide_event_add("sock", "hidden", "adbd-lsm");
 	}
 	return 0;
 }

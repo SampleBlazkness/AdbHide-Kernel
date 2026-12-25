@@ -65,7 +65,7 @@ static int ns_ret(struct kretprobe_instance *ri, struct pt_regs *regs)
 	if (d->hit) {
 		d->seq->count = d->saved;
 		adbhide_counter_bump(CNT_NET_HIDDEN);
-		adbhide_event_add("netseq", "tcp_listen");
+		adbhide_event_add("netseq", "hidden", "tcp_listen");
 	}
 	return 0;
 }

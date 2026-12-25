@@ -1,26 +1,21 @@
 #!/system/bin/sh
-# Record whether the module actually loaded, then resolve the package
-# blacklist to uids and install the netfilter rules (sync.sh does both).
+# Record the boot snapshot, resolve the package blacklist to uids and install
+# the netfilter rules (sync.sh does both).
 
 MODDIR=${0%/*}
-LOG=/data/adb/adbhide/kmod.log
+. "$MODDIR/log.sh"
 
 mkdir -p /data/adb/adbhide
-{
-    echo "--- $(date '+%Y-%m-%d %H:%M:%S') ---"
-    if [ -r /proc/adbhide_kmod ]; then
-        cat /proc/adbhide_kmod
-    else
-        echo "not loaded"
-        lsmod | grep -i adbhide || true
-    fi
-} >>"$LOG"
+
+adb_log service "boot snapshot: module scripts started"
+adb_log_kernel service
 
 sh "$MODDIR/sync.sh"
 
 # Wireless debugging picks a new random port on every toggle. Re-apply the
 # netfilter rules (and the kernel parameter) when it changes so the REJECT
-# follows it. hdbd on Huawei/Honor is covered by port.sh.
+# follows it. hdbd on Huawei/Honor is covered by port.sh. Poll slowly to keep
+# wakeups cheap.
 . "$MODDIR/port.sh" 2>/dev/null
 (
     LAST=""
@@ -34,9 +29,9 @@ sh "$MODDIR/sync.sh"
         case "$NOW" in ''|*[!0-9]*) NOW="" ;; esac
         if [ -n "$NOW" ] && [ "$NOW" != "$LAST" ]; then
             LAST="$NOW"
-            echo "$(date) portwatch: adb port $NOW" >>"$LOG"
+            adb_log portwatch "adb port changed -> $NOW"
             sh "$MODDIR/rules.sh"
         fi
-        sleep 10
+        sleep 30
     done
 ) &

@@ -98,6 +98,8 @@ The output is `kmod/adbhide_kmod.ko`. CI uses `ghcr.io/ylarod/ddk-min:android<ve
 
 **Zygisk module**: NDK r27c or newer; packaging needs python3:
 
+See [BUILDING.md](BUILDING.md) for the full 7-KMI + native packaging steps.
+
 ```bash
 export ANDROID_NDK_HOME=/path/to/android-ndk
 tools/build-native.sh

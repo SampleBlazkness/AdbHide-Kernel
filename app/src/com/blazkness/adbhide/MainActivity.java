@@ -602,7 +602,7 @@ public class MainActivity extends Activity {
                 return;
             }
             java.io.OutputStream os = getContentResolver().openOutputStream(uri);
-            copyStream(Logger.currentFile(this), os);
+            copyStream(Logger.buildExport(this), os);
             values.clear();
             values.put(android.provider.MediaStore.MediaColumns.IS_PENDING, 0);
             getContentResolver().update(uri, values, null, null);
@@ -640,7 +640,8 @@ public class MainActivity extends Activity {
                 && data != null && data.getData() != null) {
             try {
                 java.io.OutputStream os = getContentResolver().openOutputStream(data.getData());
-                java.io.FileInputStream in = new java.io.FileInputStream(Logger.currentFile(this));
+                java.io.File support = Logger.buildExport(this);
+                java.io.FileInputStream in = new java.io.FileInputStream(support);
                 byte[] buf = new byte[8192];
                 int n;
                 while ((n = in.read(buf)) > 0) {
@@ -778,6 +779,7 @@ public class MainActivity extends Activity {
                         + SYNC_CMD + "\n";
                 try {
                     Runtime.getRuntime().exec(new String[]{"su", "-c", cmd}).waitFor();
+                    Logger.log(getApplicationContext(), "list import requested");
                 } catch (Throwable ignored) {
                 }
                 runOnUiThread(new Runnable() {
@@ -797,6 +799,7 @@ public class MainActivity extends Activity {
                 try {
                     Runtime.getRuntime().exec(new String[]{"su", "-c",
                             SYNC_CMD}).waitFor();
+                    Logger.log(getApplicationContext(), "list sync requested");
                 } catch (Throwable ignored) {
                 }
                 runOnUiThread(new Runnable() {
@@ -874,6 +877,7 @@ public class MainActivity extends Activity {
                 + "chmod 644 $f; cp $f /data/adb/adbhide/props.conf";
         try {
             Runtime.getRuntime().exec(new String[]{"su", "-c", script}).waitFor();
+            Logger.log(getApplicationContext(), "setting changed " + key + "=" + value);
         } catch (Throwable ignored) {
         }
     }

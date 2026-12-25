@@ -14,6 +14,7 @@
 #include "adbhide.h"
 
 static u32 targets[ADBHIDE_MAX_UIDS];
+static u32 hits[ADBHIDE_MAX_UIDS];
 static int target_count;
 static u32 counters[CNT_MAX];
 static DEFINE_SPINLOCK(targets_lock);
@@ -29,6 +30,7 @@ static int adbhide_set_targets(const u32 *list, int n)
 
 	spin_lock_irqsave(&targets_lock, flags);
 	memcpy(targets, list, n * sizeof(u32));
+	memset(hits, 0, sizeof(hits));
 	target_count = n;
 	spin_unlock_irqrestore(&targets_lock, flags);
 	return n;
@@ -126,4 +128,40 @@ void adbhide_counter_bump(enum adbhide_counter c)
 u32 adbhide_counter_get(enum adbhide_counter c)
 {
 	return c < CNT_MAX ? counters[c] : 0;
+}
+
+void adbhide_hits_bump(u32 uid)
+{
+	unsigned long flags;
+	int i;
+
+	spin_lock_irqsave(&targets_lock, flags);
+	for (i = 0; i < target_count; i++) {
+		if (targets[i] == uid) {
+			hits[i]++;
+			break;
+		}
+	}
+	spin_unlock_irqrestore(&targets_lock, flags);
+}
+
+u32 adbhide_hit_at(int idx)
+{
+	unsigned long flags;
+	u32 v = 0;
+
+	spin_lock_irqsave(&targets_lock, flags);
+	if (idx >= 0 && idx < target_count)
+		v = hits[idx];
+	spin_unlock_irqrestore(&targets_lock, flags);
+	return v;
+}
+
+void adbhide_hits_reset(void)
+{
+	unsigned long flags;
+
+	spin_lock_irqsave(&targets_lock, flags);
+	memset(hits, 0, sizeof(hits));
+	spin_unlock_irqrestore(&targets_lock, flags);
 }

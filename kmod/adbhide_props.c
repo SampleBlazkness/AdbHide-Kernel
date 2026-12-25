@@ -471,7 +471,7 @@ static int ab_ret(struct kretprobe_instance *ri, struct pt_regs *regs)
 	file->f_op = &ab_fops;
 	file->private_data = (void *)(long)(d->idx + 1);
 	adbhide_counter_bump(CNT_REDIRECT);
-	adbhide_event_add("redir", g_specs[d->idx].file);
+	adbhide_event_add("prop", "redirect", g_specs[d->idx].file);
 	return 0;
 }
 

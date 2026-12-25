@@ -23,6 +23,7 @@
 #include <elf.h>
 #include <sys/mman.h>
 #include <sys/socket.h>
+#include <sys/prctl.h>
 #include <cstdint>
 #include <cstring>
 #include <cstdio>
@@ -252,8 +253,10 @@ class AdbHideNative : public zygisk::ModuleBase {
     void postAppSpecialize(const zygisk::AppSpecializeArgs *) override {
         int uid = getuid();
         if (!g_uid_count || !uid_is_target(uid)) return;
+        char comm[16] = {0};
+        prctl(PR_GET_NAME, comm, 0, 0, 0);
         int n = harden_process();
-        LOGI("uid=%d patched=%d", uid, n);
+        LOGI("inject uid=%d pid=%d comm=%s patched=%d", uid, getpid(), comm, n);
     }
 
   private:

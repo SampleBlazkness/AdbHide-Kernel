@@ -64,7 +64,7 @@ static int h_vfs_open(struct kprobe *p, struct pt_regs *regs)
 		memcpy(name, d->d_name.name, len);
 		name[len] = '\0';
 		adbhide_counter_bump(CNT_PROP_OPEN);
-		adbhide_event_add("prop", name);
+		adbhide_event_add("prop", "read", name);
 	}
 	return 0;
 }
@@ -93,7 +93,7 @@ static int h_seq_read(struct kprobe *p, struct pt_regs *regs)
 	idx = adbhide_uid_index(uid);
 	if (idx >= 0 && !seq_seen[idx]) {
 		seq_seen[idx] = true;
-		adbhide_event_add(tcp ? "read" : "read6", tcp ? "tcp" : "tcp6");
+		adbhide_event_add(tcp ? "net" : "net6", "read", tcp ? "tcp" : "tcp6");
 	}
 	return 0;
 }

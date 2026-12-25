@@ -5,10 +5,10 @@
 # and retried until the counters add up.
 
 MODDIR=${0%/*}
-LOG=/data/adb/adbhide/kmod.log
+. "$MODDIR/log.sh"
 UIDS=/data/adb/adbhide/uids.txt
 
-[ -r "$UIDS" ] || { echo "$(date) rules: no uid file" >>"$LOG"; exit 0; }
+[ -r "$UIDS" ] || { adb_log rules "no uid file"; exit 0; }
 
 # Wireless debugging listens on a random port that never shows up in
 # service.adb.tcp.port, and Huawei/Honor's daemon is hdbd, not adbd.
@@ -42,9 +42,9 @@ apply_family() {
     while read -r u; do
         case "$u" in ''|*[!0-9]*) continue;; esac
         $_cmd -A ADBHIDE_PORTS -m owner --uid-owner "$u" -p tcp --dport "$PORT" \
-              -j REJECT --reject-with tcp-reset 2>>"$LOG"
+              -j REJECT --reject-with tcp-reset 2>>"$ADBHIDE_LOG"
         $_cmd -A ADBHIDE_PORTS -m owner --uid-owner "$u" -p udp --dport 5353 \
-              -j DROP 2>>"$LOG"
+              -j DROP 2>>"$ADBHIDE_LOG"
     done <"$UIDS"
     $_cmd -C OUTPUT -j ADBHIDE_PORTS 2>/dev/null || $_cmd -I OUTPUT 1 -j ADBHIDE_PORTS
 }
@@ -54,7 +54,7 @@ block_adb_mdns() {
     $_cmd -N ADBHIDE_MDNS_G 2>/dev/null
     $_cmd -F ADBHIDE_MDNS_G 2>/dev/null || return 0
     $_cmd -A ADBHIDE_MDNS_G -p udp --sport 5353 -m string --string "_adb" \
-          --algo bm -j DROP 2>>"$LOG" || return 0
+          --algo bm -j DROP 2>>"$ADBHIDE_LOG" || return 0
     $_cmd -C OUTPUT -j ADBHIDE_MDNS_G 2>/dev/null || $_cmd -I OUTPUT 1 -j ADBHIDE_MDNS_G
 }
 
@@ -75,4 +75,4 @@ while [ $i -lt 6 ]; do
     sleep 5
 done
 
-echo "$(date) rules: adbd=$PORT want=$WANT v4=$n4 v6=$n6 mdns=$m4 mdns6=$m6" >>"$LOG"
+adb_log rules "port=$PORT want=$WANT v4=$n4 v6=$n6 mdns=$m4 mdns6=$m6"

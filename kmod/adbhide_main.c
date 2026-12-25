@@ -27,23 +27,32 @@ MODULE_PARM_DESC(target_uids, "Comma separated app uids to watch");
 static struct adbhide_event events[ADBHIDE_MAX_EVENTS];
 static unsigned int ev_head;
 static unsigned int ev_count;
+static unsigned int ev_overwritten;
+static u64 ev_next_seq;
 static DEFINE_SPINLOCK(ev_lock);
 
-void adbhide_event_add(const char *tag, const char *name)
+void adbhide_event_add(const char *tag, const char *action, const char *name)
 {
 	struct adbhide_event *e;
 	unsigned long flags;
+	u32 uid = adbhide_uid_now();
 
+	adbhide_hits_bump(uid);
 	spin_lock_irqsave(&ev_lock, flags);
 	e = &events[ev_head];
+	e->seq = ++ev_next_seq;
 	e->ts_ns = ktime_get_ns();
-	e->uid = adbhide_uid_now();
+	e->uid = uid;
+	e->pid = (u32)task_tgid_nr(current);
 	strscpy(e->tag, tag, sizeof(e->tag));
+	strscpy(e->action, action, sizeof(e->action));
 	strscpy(e->name, name, sizeof(e->name));
 	strscpy(e->comm, current->comm, sizeof(e->comm));
 	ev_head = (ev_head + 1) % ADBHIDE_MAX_EVENTS;
 	if (ev_count < ADBHIDE_MAX_EVENTS)
 		ev_count++;
+	else
+		ev_overwritten++;
 	spin_unlock_irqrestore(&ev_lock, flags);
 }
 
@@ -56,16 +65,19 @@ static void seq_print_events(struct seq_file *m)
 {
 	unsigned int i, start;
 
+	seq_printf(m, "events count=%u next_seq=%llu overwritten=%u\n",
+		   ev_count, ev_next_seq, ev_overwritten);
 	if (!ev_count)
 		return;
 
 	start = (ev_count == ADBHIDE_MAX_EVENTS) ? ev_head : 0;
-	seq_printf(m, "events %u\n", ev_count);
 	for (i = 0; i < ev_count; i++) {
 		const struct adbhide_event *e =
 			&events[(start + i) % ADBHIDE_MAX_EVENTS];
-		seq_printf(m, "  ts=%llu uid=%u comm=%s tag=%s name=%s\n",
-			   e->ts_ns, e->uid, e->comm, e->tag, e->name);
+		seq_printf(m,
+			   "  ev seq=%llu ts=%llu uid=%u pid=%u comm=%s tag=%s action=%s name=%s\n",
+			   e->seq, e->ts_ns, e->uid, e->pid, e->comm,
+			   e->tag, e->action, e->name);
 	}
 }
 
@@ -81,6 +93,9 @@ static int adbhide_proc_show(struct seq_file *m, void *v)
 	for (i = 0; i < n; i++)
 		seq_printf(m, " %u", adbhide_target_at(i));
 	seq_putc(m, '\n');
+	for (i = 0; i < n; i++)
+		seq_printf(m, "hits uid=%u events=%u\n",
+			   adbhide_target_at(i), adbhide_hit_at(i));
 
 	seq_printf(m, "probes %s=%s %s=%s\n",
 		   adbhide_probe_names[0], adbhide_probe_ok[0] ? "ok" : "failed",

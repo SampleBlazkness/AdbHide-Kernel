@@ -4,12 +4,12 @@
 
 MODDIR=${0%/*}
 KO="$MODDIR/adbhide_kmod.ko"
-LOG=/data/adb/adbhide/kmod.log
+. "$MODDIR/log.sh"
 
 mkdir -p /data/adb/adbhide
 
 [ -f "$KO" ] || {
-    echo "$(date) ko missing: $KO" >>"$LOG"
+    adb_log kmod "ko missing: $KO"
     exit 0
 }
 
@@ -25,12 +25,9 @@ mk_req() {
             _list="${_list:+$_list,}$_u"
         done <"$_src"
         [ -n "$_list" ] && break
-        echo "$(date) uid list empty in $_src" >>"$LOG"
+        adb_log kmod "uid list empty in $_src"
     done
-    # An unclean shutdown can leave uids.txt truncated; without a fallback the
-    # module would load with zero targets and stay unhidden until service.sh
-    # runs sync.sh a minute later. uids.last is the previous good list.
-    [ -n "$_list" ] || { echo "$(date) no usable uid list" >>"$LOG"; return 1; }
+    [ -n "$_list" ] || { adb_log kmod "no usable uid list"; return 1; }
     echo "target_uids=$_list"
 }
 
@@ -40,10 +37,20 @@ REQ="redirect=1 $(mk_req)"
 _p=$(adbhide_detect_port 2>/dev/null)
 case "$_p" in ''|*[!0-9]*) _p=5555;; esac
 REQ="$REQ adb_port=$_p"
-echo "$(date) loading ko with: $REQ" >>"$LOG"
+adb_log kmod "loading $KO with: $REQ"
 
+_out=/data/adb/adbhide/.insmod.log
 if [ -x /data/adb/ksud ]; then
-    /data/adb/ksud insmod "$KO" $REQ >>"$LOG" 2>&1 && exit 0
+    /data/adb/ksud insmod "$KO" $REQ >"$_out" 2>&1
+    _rc=$?
+    while IFS= read -r _l; do adb_log kmod "$_l"; done <"$_out"
+    adb_log kmod "ksud insmod rc=$_rc"
+    rm -f "$_out"
+    [ "$_rc" = 0 ] && exit 0
 fi
 
-insmod "$KO" $REQ >>"$LOG" 2>&1
+insmod "$KO" $REQ >"$_out" 2>&1
+_rc=$?
+while IFS= read -r _l; do adb_log kmod "$_l"; done <"$_out"
+adb_log kmod "insmod rc=$_rc"
+rm -f "$_out"

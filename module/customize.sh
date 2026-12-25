@@ -27,7 +27,7 @@ rm -rf "$MODPATH/kmi"
 rm -rf /data/adb/modules/adbhide_kmod /data/adb/modules/adbhide_native
 
 set_perm "$MODPATH/adbhide_kmod.ko" 0 0 0644
-for f in post-fs-data.sh service.sh sync.sh rules.sh port.sh uninstall.sh; do
+for f in log.sh post-fs-data.sh service.sh sync.sh rules.sh port.sh uninstall.sh; do
     [ -f "$MODPATH/$f" ] && set_perm "$MODPATH/$f" 0 0 0755
 done
 set_perm "$MODPATH/zygisk/arm64-v8a.so" 0 0 0644

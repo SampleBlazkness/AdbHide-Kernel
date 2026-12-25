@@ -78,7 +78,7 @@ static void vma_work_fn(struct work_struct *w)
 
 		if (vma && vma->vm_start == vw->addr && vma->vm_file == vw->file) {
 			adbhide_vm_flags_set(vma, VM_SHARED | VM_MAYSHARE);
-			adbhide_event_add("vmaflag", vw->file->f_path.dentry->d_name.name);
+			adbhide_event_add("vma", "patched", vw->file->f_path.dentry->d_name.name);
 		}
 		mmap_write_unlock(mm);
 	}

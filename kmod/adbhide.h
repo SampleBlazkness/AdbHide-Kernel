@@ -31,13 +31,16 @@
 #define ADBHIDE_KVER      "unknown"
 #endif
 #define ADBHIDE_MAX_UIDS  64
-#define ADBHIDE_MAX_EVENTS 64
+#define ADBHIDE_MAX_EVENTS 512
 
 struct adbhide_event {
+	u64 seq;
 	u64 ts_ns;
 	u32 uid;
+	u32 pid;
 	char tag[12];
-	char name[28];
+	char action[12];
+	char name[40];
 	char comm[16];
 };
 
@@ -48,6 +51,9 @@ u32 adbhide_target_at(int idx);
 int adbhide_uid_index(u32 uid);
 bool adbhide_uid_is_target(u32 uid);
 u32 adbhide_uid_now(void);
+void adbhide_hits_reset(void);
+void adbhide_hits_bump(u32 uid);
+u32 adbhide_hit_at(int idx);
 
 enum adbhide_counter {
 	CNT_PROP_OPEN = 0,
@@ -65,7 +71,7 @@ void adbhide_counter_bump(enum adbhide_counter c);
 u32 adbhide_counter_get(enum adbhide_counter c);
 
 /* adbhide_main.c */
-void adbhide_event_add(const char *tag, const char *name);
+void adbhide_event_add(const char *tag, const char *action, const char *name);
 unsigned int adbhide_event_count(void);
 
 /* adbhide_probes.c */
