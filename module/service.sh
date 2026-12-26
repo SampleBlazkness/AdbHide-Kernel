@@ -8,11 +8,52 @@ MODDIR=${0%/*}
 
 mkdir -p /data/adb/adbhide
 
-# Fallback: if post-fs-data's insmod was skipped or failed, retry once the
-# services stage is reached (ksud insmod is available here too).
+# Fallback: if post-fs-data did not load the module, do the insmod here.
+# service.sh is known to run and log; keep this path self-contained instead
+# of relying on another script with its own environment assumptions.
 if [ ! -r /proc/adbhide_kmod ]; then
-	adb_log service "kmod not loaded at service stage, retrying post-fs-data"
-	sh "$MODDIR/post-fs-data.sh"
+	KO="$MODDIR/adbhide_kmod.ko"
+	adb_log service "kmod not loaded at service stage, loading fallback ($KO)"
+	if [ ! -f "$KO" ]; then
+		adb_log service "fallback: ko missing $KO"
+	else
+		_list=""
+		for _src in /data/adb/adbhide/uids.txt /data/adb/adbhide/uids.last; do
+			[ -r "$_src" ] || continue
+			while read -r _u; do
+				case "$_u" in ''|*[!0-9]*) continue;; esac
+				_list="${_list:+$_list,}$_u"
+			done <"$_src"
+			[ -n "$_list" ] && break
+		done
+		REQ="redirect=1"
+		[ -n "$_list" ] && REQ="$REQ target_uids=$_list"
+		if [ -f "$MODDIR/port.sh" ]; then
+			. "$MODDIR/port.sh" 2>/dev/null
+			_p=$(adbhide_detect_port 2>/dev/null)
+		fi
+		case "$_p" in ''|*[!0-9]*) _p=5555;; esac
+		REQ="$REQ adb_port=$_p"
+		adb_log service "fallback insmod with: $REQ"
+		_out=/data/adb/adbhide/.service-insmod.log
+		if [ -x /data/adb/ksud ]; then
+			/data/adb/ksud insmod "$KO" $REQ >"$_out" 2>&1
+			_rc=$?
+			while IFS= read -r _l; do adb_log service "fallback: $_l"; done <"$_out"
+			adb_log service "fallback ksud insmod rc=$_rc"
+			rm -f "$_out"
+		else
+			_rc=1
+			adb_log service "fallback: /data/adb/ksud not executable"
+		fi
+		if [ "$_rc" != 0 ]; then
+			insmod "$KO" $REQ >"$_out" 2>&1
+			_rc=$?
+			while IFS= read -r _l; do adb_log service "fallback: $_l"; done <"$_out"
+			adb_log service "fallback insmod rc=$_rc"
+			rm -f "$_out"
+		fi
+	fi
 fi
 
 adb_log service "boot snapshot: module scripts started"
