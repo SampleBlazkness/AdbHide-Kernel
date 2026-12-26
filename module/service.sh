@@ -3,9 +3,17 @@
 # the netfilter rules (sync.sh does both).
 
 MODDIR=${0%/*}
+[ -d "$MODDIR" ] || MODDIR=/data/adb/modules/adbhide
 . "$MODDIR/log.sh"
 
 mkdir -p /data/adb/adbhide
+
+# Fallback: if post-fs-data's insmod was skipped or failed, retry once the
+# services stage is reached (ksud insmod is available here too).
+if [ ! -r /proc/adbhide_kmod ]; then
+	adb_log service "kmod not loaded at service stage, retrying post-fs-data"
+	sh "$MODDIR/post-fs-data.sh"
+fi
 
 adb_log service "boot snapshot: module scripts started"
 adb_log_kernel service

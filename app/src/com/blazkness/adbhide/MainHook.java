@@ -1,6 +1,8 @@
 package com.blazkness.adbhide;
 
 import android.content.Intent;
+import android.database.Cursor;
+import android.database.CursorWrapper;
 import android.hardware.usb.UsbManager;
 import android.os.Binder;
 import android.os.Bundle;
@@ -159,7 +161,7 @@ public class MainHook implements IXposedHookLoadPackage {
         }
     }
 
-    private boolean isSpoofedKey(String key) {
+    private static boolean isSpoofedKey(String key) {
         for (String k : SETTINGS_KEYS) {
             if (k.equals(key)) {
                 return true;
@@ -293,7 +295,114 @@ public class MainHook implements IXposedHookLoadPackage {
             }
         });
 
+        hookSettingsQuery(provider);
         XposedBridge.log(TAG + ": SettingsProvider.call hooks installed");
+    }
+
+    /**
+     * SettingsProvider.query() is the path Settings.Global.getInt()/getString()
+     * and raw ContentResolver.query() take. Only call() was spoofed before, so
+     * a detector comparing the two saw call('0') != query('1') for adb_enabled.
+     * Wrap the cursor for normal apps and report the same "0" for the three
+     * keys; system/shell callers keep seeing the real settings.
+     */
+    private static final class SpoofCursor extends CursorWrapper {
+        final String keyHint;
+
+        SpoofCursor(Cursor c, String keyHint) {
+            super(c);
+            this.keyHint = keyHint;
+        }
+
+        private boolean hit(String column) {
+            if (!"value".equals(column)) {
+                return false;
+            }
+            String key = keyHint;
+            if (key == null) {
+                int nameIdx = getColumnIndex("name");
+                if (nameIdx < 0) {
+                    return false;
+                }
+                key = getString(nameIdx);
+            }
+            return key != null && isSpoofedKey(key) && spoofEnabled(key);
+        }
+
+        @Override
+        public String getString(int columnIndex) {
+            if (hit(getColumnName(columnIndex))) {
+                return SPOOF_VALUE;
+            }
+            return super.getString(columnIndex);
+        }
+
+        @Override
+        public int getInt(int columnIndex) {
+            if (hit(getColumnName(columnIndex))) {
+                return 0;
+            }
+            return super.getInt(columnIndex);
+        }
+
+        @Override
+        public long getLong(int columnIndex) {
+            if (hit(getColumnName(columnIndex))) {
+                return 0L;
+            }
+            return super.getLong(columnIndex);
+        }
+    }
+
+    private static String keyFromQueryArgs(Object[] args) {
+        if (args == null) {
+            return null;
+        }
+        for (Object a : args) {
+            if (a instanceof String && isSpoofedKey((String) a)) {
+                return (String) a;
+            }
+            if (a instanceof String[]) {
+                for (String s : (String[]) a) {
+                    if (s != null && isSpoofedKey(s)) {
+                        return s;
+                    }
+                }
+            }
+        }
+        return null;
+    }
+
+    private static void hookSettingsQuery(Class<?> provider) {
+        XC_MethodHook hook = new XC_MethodHook() {
+            @Override
+            protected void afterHookedMethod(MethodHookParam param) {
+                try {
+                    Object result = param.getResult();
+                    if (!(result instanceof Cursor)) {
+                        return;
+                    }
+                    if (Binder.getCallingUid() < 10000) {
+                        return;
+                    }
+                    param.setResult(new SpoofCursor((Cursor) result,
+                            keyFromQueryArgs(param.args)));
+                } catch (Throwable t) {
+                    XposedBridge.log(TAG + ": query hook: " + t);
+                }
+            }
+        };
+        // Some vendor SettingsProviders override call() but inherit query();
+        // hook the query methods on the provider class and its SettingsProvider
+        // ancestors too.
+        for (Class<?> c = provider; c != null; c = c.getSuperclass()) {
+            String cn = c.getName();
+            if (cn.startsWith("android.") || cn.startsWith("java.")) {
+                break;
+            }
+            XposedBridge.hookAllMethods(c, "query", hook);
+        }
+        XposedBridge.log(TAG + ": SettingsProvider.query hooks installed");
     }
 
     private void hookSystemProperties(XC_LoadPackage.LoadPackageParam lp) {

@@ -234,8 +234,15 @@ public class MainActivity extends Activity {
     protected void onCreate(Bundle savedInstanceState) {
         super.onCreate(savedInstanceState);
         buildUi();
-        ensureConfig();
         refresh();
+        // Never block onCreate on root commands: sync.sh can take tens of seconds.
+        new Thread(new Runnable() {
+            @Override
+            public void run() {
+                ensureConfig();
+                refresh();
+            }
+        }).start();
         Logger.log(this, "app start v" + appVersion());
 
         Logger.log(this, "settings adb=" + Settings.Global.getInt(getContentResolver(), "adb_enabled", -1)

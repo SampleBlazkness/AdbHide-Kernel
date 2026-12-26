@@ -3,6 +3,7 @@
 # ksud insmod gives the module kallsyms access; plain insmod is the fallback.
 
 MODDIR=${0%/*}
+[ -d "$MODDIR" ] || MODDIR=/data/adb/modules/adbhide
 KO="$MODDIR/adbhide_kmod.ko"
 . "$MODDIR/log.sh"
 
