@@ -31,3 +31,4 @@ for f in log.sh post-fs-data.sh service.sh sync.sh rules.sh port.sh uninstall.sh
     [ -f "$MODPATH/$f" ] && set_perm "$MODPATH/$f" 0 0 0755
 done
 set_perm "$MODPATH/zygisk/arm64-v8a.so" 0 0 0644
+chmod 0755 "$MODPATH"/*.sh 2>/dev/null
