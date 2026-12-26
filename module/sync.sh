@@ -68,7 +68,7 @@ chown root:root "$TMP" 2>/dev/null
 chmod 600 "$TMP" 2>/dev/null
 mv -f "$TMP" "$UIDS"
 
-# Keep the last good list so post-fs-data.sh still has targets to arm when an
+# Keep the last good list so service.sh still has targets to arm when an
 # unclean shutdown truncates uids.txt. Never overwrite it with an empty list:
 # an empty list means "layer inactive", not "remember nothing".
 if [ -n "$LIST" ]; then
