@@ -233,7 +233,13 @@ static int inode_permission_entry(struct kretprobe_instance *ri,
 				  struct pt_regs *regs)
 {
 	struct perm_data *d = (struct perm_data *)ri->data;
+#if LINUX_VERSION_CODE >= KERNEL_VERSION(5, 12, 0)
+	/* idmapped mounts: inode_permission(mnt_userns, inode, mask) */
 	struct inode *inode = (struct inode *)regs_get_kernel_argument(regs, 1);
+#else
+	/* 5.10 and older: inode_permission(inode, mask) */
+	struct inode *inode = (struct inode *)regs_get_kernel_argument(regs, 0);
+#endif
 
 	d->hit = false;
 	if (!inode)
