@@ -80,7 +80,7 @@ public class MainActivity extends Activity {
 
     private static final String PROPS = "/data/system/adbhide.props";
     private static final String UPDATE_URL =
-            "https://raw.githubusercontent.com/SampleBlazkness/AdbHide-Kernel/main/update.json";
+            "https://raw.githubusercontent.com/SampleBlazkness/AdbHide-Kernel/refs/heads/main/update.json";
     private static final String UPDATE_URL_FALLBACK =
             "https://cdn.jsdelivr.net/gh/SampleBlazkness/AdbHide-Kernel@main/update.json";
     private static final String CHANGELOG_URL =
