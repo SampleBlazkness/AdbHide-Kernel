@@ -16,11 +16,10 @@ There are two parts: a manager (an LSPosed module) and a combined module (kernel
 
 1. Flash `AdbHide-v*-all-kmi.zip` in your root manager. The module selects the `.ko` for the current kernel from `uname -r`, then hot-loads the kernel module immediately after installation; no reboot is required.
 2. Install `AdbHide-*.apk`, grant root in your root manager, enable AdbHide in LSPosed and tick "System framework" in its scope (the recommended scope already includes it, ticked by default).
-3. Reboot once after enabling the LSPosed scope for the first time.
+3. After enabling the LSPosed scope for the first time, soft reboot once (a normal reboot also works).
 4. Open AdbHide, tap "Manage apps", tick the apps you want to hide, then save; it takes effect immediately.
 
-> Installing/updating the module supports hot-reload, so later updates usually need no reboot; the kernel module can also be refreshed by a soft reboot.
-> Installing only the manager, to spoof system settings and nothing else, out of fear of bricking the device, is not recommended: other modules already do more at the pure LSPosed level, for example DuckUSB and 「我不是开发者」. But in my testing, neither of them passes Duck Detector.
+> Installing only the manager, to spoof system settings and nothing else, out of fear of bricking the device, is not recommended: other modules already do more at the pure LSPosed level, for example DuckUSB and 「我不是开发者」. But in my testing, installing only my LSPosed module, or only any one of those modules, fails Duck Detector. As noted at the top of this README, you should try enabling ADB without turning on Developer options.
 
 The module zip already contains all 7 KMIs; no manual selection is needed. The table below is only for checking whether your kernel is supported:
 
@@ -42,9 +41,9 @@ A kernel crash, or a kernel that does not match, can brick the device. Make sure
 
 Abnormal-reboot protection: if the previous boot did not end normally (the kernel module is suspected of crashing), the kernel module, LSP injection and Zygisk layer are temporarily disabled for this boot, and a red warning is shown at the top of the manager. Rebooting again retries loading. This protection does not replace backups or unbricking capability.
 
-Suggested recovery order:
+Suggested recovery order (if the protection mechanism does not work):
 
-1. Hold Volume Down while booting (on KernelSU this enters) safe mode, which disables every module automatically.
+1. Hold Volume Down while booting (if your root solution supports it, this) enters safe mode, which disables every module automatically.
 
 2. If the system boots, disable the module and reboot:
 
@@ -79,7 +78,7 @@ Suggested recovery order:
 
 - Some wireless debugging features are affected: Shizuku cannot start over wireless debugging (though with root, why would Shizuku need wireless debugging), QR-code pairing does not work, and IDEs such as Android Studio cannot auto-discover the device over wireless debugging. Running `adb pair` and `adb connect` manually still works.
 - The system keeps a record that ADB was once enabled (it is not a sign that ADB is currently running).
-- Only tested, and known to work, on a Redmi K90 (Android 16, kernel `6.6.77-android15-8-g4a507830d890-ab13636293-4k`, KernelSU 3.3.x).
+- So far only I have tested and confirmed it on a Redmi K90 (Android 16, kernel `6.6.77-android15-8-g4a507830d890-ab13636293-4k`, KernelSU 3.3.x); other users have not reported whether it works on their devices.
 
 ## Command-line check
 
