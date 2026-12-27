@@ -1,6 +1,6 @@
 id=adbhide
 name=AdbHide
-version=v2.0.20
-versionCode=120
+version=v2.0.21
+versionCode=121
 author=Blazkness
 description=ADB hiding: kernel-level property/socket redirection plus Zygisk in-process property spoofing for the apps on the list.
