@@ -32,3 +32,51 @@ for f in log.sh service.sh sync.sh rules.sh port.sh uninstall.sh; do
 done
 set_perm "$MODPATH/zygisk/arm64-v8a.so" 0 0 0644
 chmod 0755 "$MODPATH"/*.sh 2>/dev/null
+
+# Hot reload: replace the running kmod immediately, no reboot / soft reboot needed.
+hot_log() {
+    printf '%s [update] %s\n' "$(date '+%Y-%m-%d %H:%M:%S')" "$*" >> /data/adb/adbhide/adbhide.log 2>/dev/null
+}
+mkdir -p /data/adb/adbhide
+hot_log "installing $(grep '^version=' "$MODPATH/module.prop" 2>/dev/null | head -1)"
+if [ -f "$MODPATH/adbhide_kmod.ko" ]; then
+    if rmmod adbhide_kmod 2>/dev/null; then
+        hot_log "rmmod ok"
+    elif [ -x /data/adb/ksu/bin/busybox ] && /data/adb/ksu/bin/busybox rmmod adbhide_kmod 2>/dev/null; then
+        hot_log "rmmod ok (busybox)"
+    else
+        hot_log "rmmod skipped (not loaded)"
+    fi
+    _list=""
+    for _src in /data/adb/adbhide/uids.txt /data/adb/adbhide/uids.last; do
+        [ -r "$_src" ] || continue
+        while read -r _u; do
+            case "$_u" in ''|*[!0-9]*) continue;; esac
+            _list="${_list:+$_list,}$_u"
+        done <"$_src"
+        [ -n "$_list" ] && break
+    done
+    REQ="redirect=1"
+    [ -n "$_list" ] && REQ="$REQ target_uids=$_list"
+    _p=$(getprop service.adb.tcp.port 2>/dev/null)
+    case "$_p" in ''|*[!0-9]*) _p=$(getprop service.adb.tls.port 2>/dev/null);; esac
+    case "$_p" in ''|*[!0-9]*) _p=5555;; esac
+    REQ="$REQ adb_port=$_p"
+    hot_log "insmod with: $REQ"
+    _out=/data/adb/adbhide/.update-insmod.log
+    _rc=1
+    if [ -x /data/adb/ksud ]; then
+        /data/adb/ksud insmod "$MODPATH/adbhide_kmod.ko" $REQ >"$_out" 2>&1
+        _rc=$?
+        while IFS= read -r _l; do hot_log "$_l"; done <"$_out"
+        hot_log "ksud insmod rc=$_rc"
+        rm -f "$_out"
+    fi
+    if [ "$_rc" != 0 ]; then
+        insmod "$MODPATH/adbhide_kmod.ko" $REQ >"$_out" 2>&1
+        _rc=$?
+        while IFS= read -r _l; do hot_log "$_l"; done <"$_out"
+        hot_log "insmod rc=$_rc"
+        rm -f "$_out"
+    fi
+fi
