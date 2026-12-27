@@ -2,11 +2,11 @@
   "version": "1.6.13",
   "apk": {
     "version": "1.6.13",
-    "url": "https://raw.githubusercontent.com/SampleBlazkness/AdbHide-Kernel/refs/heads/main/download/AdbHide-1.6.13.apk"
+    "url": "https://github.com/SampleBlazkness/AdbHide-Kernel/releases/download/v1.6.13/AdbHide-1.6.13.apk"
   },
   "zip": {
     "version": "2.0.17",
-    "url": "https://raw.githubusercontent.com/SampleBlazkness/AdbHide-Kernel/refs/heads/main/download/AdbHide-v2.0.17-all-kmi.zip"
+    "url": "https://github.com/SampleBlazkness/AdbHide-Kernel/releases/download/v1.6.13/AdbHide-v2.0.17-all-kmi.zip"
   },
   "changelog": {
     "zh": "https://github.com/SampleBlazkness/AdbHide-Kernel/blob/main/CHANGELOG.md",

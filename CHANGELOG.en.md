@@ -4,27 +4,21 @@
 
 ### Manager
 
-- Fixed detectors reading the real Developer options / USB debugging / Wireless debugging values through `SettingsProvider.query()` (previously only `call()` was spoofed)
-- Fixed the long splash-screen delay caused by synchronously running config sync on the main thread at startup
-- Update checks now read `update.json` from the repository instead of the GitHub API, fixing failures caused by API rate limits
-- When an update is available, the top shows "Update available" and the right button becomes "View"; tapping it lists and links to `AdbHide.apk` and `AdbHide.zip`, with a changelog button at the bottom
-- Split the changelog into Chinese and English files; the app opens the one matching the system language
-- Added the kernel-module crash-protection warning banner
-- Wording tweak in the hiding explanation
+- Fixed detectors reading the real Developer options / USB debugging / Wireless debugging values through `SettingsProvider.query()`
+- Fixed occasional long stalls on the splash screen at startup
+- Update checks now read `update.json` from the repository, avoiding GitHub API rate-limit failures (403); the update details UI was also improved
+- Added the abnormal-reboot protection mechanism and warning banner
+- Minor wording adjustments in the hiding explanation
 
 ### Kernel module
 
-- Fixed the kernel panic on 5.10 caused by the `inode_permission` argument-position difference
-- Fixed the 5.10 / 5.15 `vfs_statx` argument-type compatibility issue and reorganized the per-KMI compatibility branches
-- The kernel module is hot-reloaded after install/update, with no reboot required; KernelSU no longer shows "reboot required"
-- Removed `post-fs-data.sh`; `service.sh` now unloads and reloads the module, so soft reboots refresh it
-- Added abnormal-reboot protection: if the previous boot did not end normally, the kernel module, LSP injection and native layer are temporarily disabled for this boot, with a warning in the app; rebooting again retries loading
-- Fixed `port.sh` line endings breaking BusyBox parsing and preventing the kernel module from loading
+- Fixed kernel crashes on 5.10 / 5.15
+- Added module hot-reload: no reboot required after install/update
+- Added abnormal-reboot protection
 
 ### Zygisk module
 
-- Skips target apps while abnormal-reboot protection is active
-- Rebuilt `arm64-v8a.so` (v1.0.4)
+- Supports abnormal-reboot protection: target apps are skipped while protection is active
 
 ## v1.4.0 — 2026-11-07
 
