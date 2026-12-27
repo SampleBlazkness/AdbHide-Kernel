@@ -24,12 +24,12 @@ if [ -f "$PENDING" ]; then
 		adb_log service "safety: pending marker from the same boot (soft reboot), not a crash"
 	else
 		case "$BOOT_REASON" in
-			*reboot*|*soft*|*userrequested*|*shell*|*ota*|*thermal*|*shutdown*)
-				adb_log service "safety: previous boot ended normally (bootreason=$BOOT_REASON)"
+			*panic*|*watchdog*|*wdt*|*oops*|*hung_task*|*kernel_fault*|*hardware_watchdog*)
+				_SAFETY_BOOT=1
+				adb_log service "safety: previous boot ended abnormally (bootreason=$BOOT_REASON prev=$_pver), disabling module for this boot"
 				;;
 			*)
-				_SAFETY_BOOT=1
-				adb_log service "safety: previous boot marker was not handled (bootreason=$BOOT_REASON prev=$_pver), disabling module for this boot"
+				adb_log service "safety: previous boot not marked as crash (bootreason=$BOOT_REASON), not disabling"
 				;;
 		esac
 	fi
