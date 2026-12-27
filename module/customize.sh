@@ -79,5 +79,11 @@ if [ -f "$MODPATH/adbhide_kmod.ko" ]; then
         hot_log "insmod rc=$_rc"
         rm -f "$_out"
     fi
-    [ "$_rc" = 0 ] && ui_print "NO REBOOT REQUIRED."
+    if [ "$_rc" = 0 ]; then
+        ui_print "NO REBOOT REQUIRED."
+    else
+        ui_print "KERNEL MODULE LOAD FAILED. PLEASE CONTACT THE MODULE AUTHOR."
+    fi
+else
+    ui_print "KERNEL MODULE LOAD FAILED. PLEASE CONTACT THE MODULE AUTHOR."
 fi
