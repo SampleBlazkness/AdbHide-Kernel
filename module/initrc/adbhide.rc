@@ -1,0 +1,20 @@
+on post-fs-data
+    write /dev/.adbhide_initrc_ready 1
+    start adbhide_initrc_ready
+
+service adbhide_initrc_ready /system/bin/touch /dev/.adbhide_initrc_ready
+    user root
+    group root
+    disabled
+    oneshot
+    seclabel u:r:ksu:s0
+
+service adbhide_shutdown_cleanup /system/bin/rm -f /data/adb/adbhide/kmod_pending
+    user root
+    group root
+    disabled
+    oneshot
+    seclabel u:r:ksu:s0
+
+on shutdown
+    start adbhide_shutdown_cleanup

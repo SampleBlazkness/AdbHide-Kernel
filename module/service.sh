@@ -10,28 +10,19 @@ mkdir -p /data/adb/adbhide
 
 PENDING=/data/adb/adbhide/kmod_pending
 TMP_PENDING=/dev/.adbhide_kmod_pending
+INITRC_READY=/dev/.adbhide_initrc_ready
 SAFETY=/data/adb/adbhide/safety_disable
 BANNER=/data/system/adbhide.safety
-BOOT_ID=$(cat /proc/sys/kernel/random/boot_id 2>/dev/null)
-BOOT_REASON=$(getprop ro.boot.bootreason 2>/dev/null)
-_TMP_MARK=0
-[ -f "$TMP_PENDING" ] && _TMP_MARK=1
 _SAFETY_BOOT=0
 if [ -f "$PENDING" ]; then
-	_pbid=$(sed -n 's/^boot_id=//p' "$PENDING" | head -1)
 	_pver=$(sed -n 's/^version=//p' "$PENDING" | head -1)
-	if [ "$_pbid" = "$BOOT_ID" ] || [ "$_TMP_MARK" = 1 ]; then
-		adb_log service "safety: pending marker from the same boot (soft reboot), not a crash"
+	if [ -f "$TMP_PENDING" ]; then
+		adb_log service "safety: soft reboot marker, not a crash"
+	elif [ -f "$INITRC_READY" ]; then
+		_SAFETY_BOOT=1
+		adb_log service "safety: unclean shutdown marker found (prev=$_pver), disabling module for this boot"
 	else
-		case "$BOOT_REASON" in
-			*panic*|*watchdog*|*wdt*|*oops*|*hung_task*|*kernel_fault*|*hardware_watchdog*)
-				_SAFETY_BOOT=1
-				adb_log service "safety: previous boot ended abnormally (bootreason=$BOOT_REASON prev=$_pver), disabling module for this boot"
-				;;
-			*)
-				adb_log service "safety: previous boot not marked as crash (bootreason=$BOOT_REASON), not disabling"
-				;;
-		esac
+		adb_log service "safety: initrc hook not active yet, ignoring old marker"
 	fi
 fi
 
@@ -42,7 +33,6 @@ if [ "$_SAFETY_BOOT" = 1 ]; then
 	{
 		echo "suspected kernel module crash"
 		echo "previous_version=$_pver"
-		echo "bootreason=$BOOT_REASON"
 		echo "time=$(date '+%Y-%m-%d %H:%M:%S')"
 	} >"$SAFETY"
 	cp -f "$SAFETY" "$BANNER"
@@ -62,8 +52,9 @@ adb_log service "kmod reload ($KO)"
 if [ ! -f "$KO" ]; then
 	adb_log service "kmod: ko missing $KO"
 else
-	printf 'boot_id=%s\nversion=%s\ntime=%s\n' "$BOOT_ID" "$(sed -n 's/^version=//p' "$MODDIR/module.prop" 2>/dev/null | head -1)" "$(date '+%Y-%m-%d %H:%M:%S')" >"$PENDING"
-	cp -f "$PENDING" "$TMP_PENDING"
+	if [ -f "$INITRC_READY" ]; then
+		printf 'version=%s\ntime=%s\n' "$(sed -n 's/^version=//p' "$MODDIR/module.prop" 2>/dev/null | head -1)" "$(date '+%Y-%m-%d %H:%M:%S')" >"$PENDING"
+	fi
 	if rmmod adbhide_kmod 2>/dev/null; then
 		adb_log service "kmod: rmmod ok"
 	elif [ -x /data/adb/ksu/bin/busybox ] && /data/adb/ksu/bin/busybox rmmod adbhide_kmod 2>/dev/null; then
@@ -110,6 +101,9 @@ else
 	if [ "$_rc" != 0 ] || [ ! -r /proc/adbhide_kmod ]; then
 		rm -f "$PENDING" "$TMP_PENDING"
 		adb_log service "kmod: load failed, pending marker cleared"
+	else
+		: >"$TMP_PENDING"
+		adb_log service "safety: kmod loaded, boot marker active"
 	fi
 fi
 

@@ -27,7 +27,7 @@ rm -rf "$MODPATH/kmi"
 rm -rf /data/adb/modules/adbhide_kmod /data/adb/modules/adbhide_native
 
 set_perm "$MODPATH/adbhide_kmod.ko" 0 0 0644
-for f in log.sh service.sh sync.sh rules.sh port.sh uninstall.sh; do
+for f in log.sh service.sh sync.sh rules.sh port.sh uninstall.sh emulated-soft-reboot.sh; do
     [ -f "$MODPATH/$f" ] && set_perm "$MODPATH/$f" 0 0 0755
 done
 set_perm "$MODPATH/zygisk/arm64-v8a.so" 0 0 0644
@@ -39,9 +39,9 @@ hot_log() {
 }
 mkdir -p /data/adb/adbhide
 rm -f /data/adb/adbhide/safety_disable /data/system/adbhide.safety
+rm -f /data/adb/adbhide/kmod_pending /dev/.adbhide_kmod_pending
 hot_log "installing $(grep '^version=' "$MODPATH/module.prop" 2>/dev/null | head -1)"
 if [ -f "$MODPATH/adbhide_kmod.ko" ]; then
-    printf 'boot_id=%s\nversion=%s\ntime=%s\n' "$(cat /proc/sys/kernel/random/boot_id 2>/dev/null)" "$(grep '^version=' "$MODPATH/module.prop" 2>/dev/null | head -1 | cut -d= -f2-)" "$(date '+%Y-%m-%d %H:%M:%S')" > /data/adb/adbhide/kmod_pending
     if rmmod adbhide_kmod 2>/dev/null; then
         hot_log "rmmod ok"
     elif [ -x /data/adb/ksu/bin/busybox ] && /data/adb/ksu/bin/busybox rmmod adbhide_kmod 2>/dev/null; then
