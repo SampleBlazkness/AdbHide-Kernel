@@ -79,4 +79,5 @@ if [ -f "$MODPATH/adbhide_kmod.ko" ]; then
         hot_log "insmod rc=$_rc"
         rm -f "$_out"
     fi
+    [ "$_rc" = 0 ] && ui_print "NO REBOOT REQUIRED."
 fi
