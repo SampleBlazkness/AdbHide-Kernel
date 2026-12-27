@@ -1348,6 +1348,15 @@ public class MainActivity extends Activity {
                     apkUrl = apk.optString("url", "");
                     zipUrl = zip.optString("url", "");
                     changelog = o.optString("changelog", "");
+                    JSONObject cl = o.optJSONObject("changelog");
+                    if (cl != null) {
+                        boolean zh = java.util.Locale.getDefault().getLanguage()
+                                .toLowerCase(java.util.Locale.ROOT).startsWith("zh");
+                        changelog = cl.optString(zh ? "zh" : "en", "");
+                        if (changelog.isEmpty()) {
+                            changelog = cl.optString("en", cl.optString("zh", ""));
+                        }
+                    }
                     modVer = stripV(moduleVersion("/data/adb/modules/adbhide/module.prop"));
                     appNew = !latestApk.isEmpty() && isNewer(latestApk, appVer);
                     zipNew = !latestZip.isEmpty()
