@@ -34,6 +34,7 @@ public class MainHook implements IXposedHookLoadPackage {
     static final String PROBE_KEY = "adbhide_hook_probe";
     static final String PROBE_STATE_KEY = "adbhide_props_state";
     private static final String PROPS_FILE = "/data/system/adbhide.props";
+    private static final String SAFETY_FILE = "/data/system/adbhide.safety";
     private static final long PROPS_TTL_MS = 250L;
     private static long propsReadAt = 0L;
     private static boolean pMaster = true;
@@ -86,7 +87,18 @@ public class MainHook implements IXposedHookLoadPackage {
         }
     }
 
+    private static boolean safetyDisabled() {
+        try {
+            return new java.io.File(SAFETY_FILE).exists();
+        } catch (Throwable ignored) {
+            return false;
+        }
+    }
+
     private static boolean masterOn() {
+        if (safetyDisabled()) {
+            return false;
+        }
         loadProps();
         if (!pMaster) {
             return false;
@@ -138,7 +150,7 @@ public class MainHook implements IXposedHookLoadPackage {
 
     @Override
     public void handleLoadPackage(XC_LoadPackage.LoadPackageParam lp) {
-        if (lp == null || lp.packageName == null) {
+        if (lp == null || lp.packageName == null || safetyDisabled()) {
             return;
         }
         try {

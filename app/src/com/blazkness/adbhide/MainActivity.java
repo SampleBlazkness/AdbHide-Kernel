@@ -35,6 +35,7 @@ import java.util.Map;
 public class MainActivity extends Activity {
 
     private static final String SCRIPT = "echo SU=1\n" +
+            "echo SAFETY=$([ -f /data/system/adbhide.safety ] && echo 1 || echo 0)\n" +
             "p=/proc/adbhide_kmod\n" +
             "M=/data/adb/modules/adbhide\n" +
             "[ -d $M ] || M=/data/adb/modules/adbhide_kmod\n" +
@@ -954,6 +955,10 @@ public class MainActivity extends Activity {
 
         if (bannerBox != null) {
             bannerBox.removeAllViews();
+            if (st.safety) {
+                addBanner(getString(R.string.banner_panic),
+                        0xFFFFFFFF, 0xFFB91C1C);
+            }
             if (!st.suOk) {
                 addBanner(getString(R.string.banner_su),
                         0xFFB91C1C, 0xFFFEE2E2);
@@ -1287,6 +1292,7 @@ public class MainActivity extends Activity {
         }
 
         st.suOk = "1".equals(v.get("SU"));
+        st.safety = "1".equals(v.get("SAFETY"));
         st.kmodOk = "1".equals(v.get("KMOD"));
         st.kmodInst = "1".equals(v.get("KMODINST"));
         st.kmodDis = "1".equals(v.get("KMODDIS"));
@@ -1381,6 +1387,7 @@ public class MainActivity extends Activity {
 
     private static final class State {
         boolean suOk;
+        boolean safety;
         boolean kmodOk;
         boolean kmodInst;
         boolean kmodDis;

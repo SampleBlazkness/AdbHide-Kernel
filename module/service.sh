@@ -8,6 +8,49 @@ MODDIR=${0%/*}
 
 mkdir -p /data/adb/adbhide
 
+PENDING=/data/adb/adbhide/kmod_pending
+SAFETY=/data/adb/adbhide/safety_disable
+BANNER=/data/system/adbhide.safety
+BOOT_ID=$(cat /proc/sys/kernel/random/boot_id 2>/dev/null)
+BOOT_REASON=$(getprop ro.boot.bootreason 2>/dev/null)
+_SAFETY_BOOT=0
+if [ -f "$PENDING" ]; then
+	_pbid=$(sed -n 's/^boot_id=//p' "$PENDING" | head -1)
+	_pver=$(sed -n 's/^version=//p' "$PENDING" | head -1)
+	if [ "$_pbid" = "$BOOT_ID" ]; then
+		adb_log service "safety: pending marker from the same boot (soft reboot), not a crash"
+	else
+		case "$BOOT_REASON" in
+			reboot|reboot,*|*userrequested*|*shell*|*ota*|*thermal*|*shutdown*)
+				adb_log service "safety: previous boot ended normally (bootreason=$BOOT_REASON)"
+				;;
+			*)
+				_SAFETY_BOOT=1
+				adb_log service "safety: previous boot marker was not handled (bootreason=$BOOT_REASON prev=$_pver), disabling module for this boot"
+				;;
+		esac
+	fi
+fi
+
+if [ "$_SAFETY_BOOT" = 1 ]; then
+	rm -f "$PENDING"
+	mkdir -p /data/system
+	rmmod adbhide_kmod 2>/dev/null || /data/adb/ksu/bin/busybox rmmod adbhide_kmod 2>/dev/null
+	{
+		echo "suspected kernel module crash"
+		echo "previous_version=$_pver"
+		echo "bootreason=$BOOT_REASON"
+		echo "time=$(date '+%Y-%m-%d %H:%M:%S')"
+	} >"$SAFETY"
+	cp -f "$SAFETY" "$BANNER"
+	chmod 644 "$SAFETY" "$BANNER" 2>/dev/null
+	adb_log service "safety: crash suspected; kernel module not loaded, native disabled, LSP disabled"
+	adb_log service "boot snapshot: safety boot, kernel module skipped"
+	exit 0
+fi
+
+rm -f "$SAFETY" "$BANNER" "$PENDING"
+
 # (Re)load the kernel module at the services stage. This also runs after a
 # KernelSU soft reboot, where the old instance is still loaded in the kernel;
 # unload it first so the new one can be installed.
@@ -16,6 +59,7 @@ adb_log service "kmod reload ($KO)"
 if [ ! -f "$KO" ]; then
 	adb_log service "kmod: ko missing $KO"
 else
+	printf 'boot_id=%s\nversion=%s\ntime=%s\n' "$BOOT_ID" "$(sed -n 's/^version=//p' "$MODDIR/module.prop" 2>/dev/null | head -1)" "$(date '+%Y-%m-%d %H:%M:%S')" >"$PENDING"
 	if rmmod adbhide_kmod 2>/dev/null; then
 		adb_log service "kmod: rmmod ok"
 	elif [ -x /data/adb/ksu/bin/busybox ] && /data/adb/ksu/bin/busybox rmmod adbhide_kmod 2>/dev/null; then
@@ -58,6 +102,10 @@ else
 		while IFS= read -r _l; do adb_log service "kmod: $_l"; done <"$_out"
 		adb_log service "kmod: insmod rc=$_rc"
 		rm -f "$_out"
+	fi
+	if [ "$_rc" != 0 ] || [ ! -r /proc/adbhide_kmod ]; then
+		rm -f "$PENDING"
+		adb_log service "kmod: load failed, pending marker cleared"
 	fi
 fi
 

@@ -6,6 +6,7 @@
 
 MODDIR=${0%/*}
 . "$MODDIR/log.sh"
+[ -f /data/adb/adbhide/safety_disable ] && exit 0
 CONF=/data/adb/adbhide/blacklist.conf
 UIDS=/data/adb/adbhide/uids.txt
 

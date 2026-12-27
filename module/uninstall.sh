@@ -3,6 +3,7 @@
 # written by older releases is the only file outside /data/adb this module
 # touched, so it is removed here.
 
-rm -f /data/system/adbhide.hook
+rm -f /data/system/adbhide.hook /data/system/adbhide.safety
+rm -f /data/adb/adbhide/kmod_pending /data/adb/adbhide/safety_disable
 . "${0%/*}/log.sh" 2>/dev/null
 adb_log uninstall "module removed"

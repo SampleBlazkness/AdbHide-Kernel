@@ -268,6 +268,12 @@ REGISTER_ZYGISK_MODULE(AdbHideNative)
 static void companion_entry(int fd) {
     int32_t out[MAX_TARGETS];
     int32_t n = 0;
+    FILE *sf = fopen("/data/adb/adbhide/safety_disable", "re");
+    if (sf) {
+        fclose(sf);
+        if (!write_full(fd, &n, sizeof(n))) return;
+        return;
+    }
     FILE *f = fopen(UIDS_FILE, "re");
     if (f) {
         char line[256];

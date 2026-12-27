@@ -38,8 +38,10 @@ hot_log() {
     printf '%s [update] %s\n' "$(date '+%Y-%m-%d %H:%M:%S')" "$*" >> /data/adb/adbhide/adbhide.log 2>/dev/null
 }
 mkdir -p /data/adb/adbhide
+rm -f /data/adb/adbhide/safety_disable /data/system/adbhide.safety
 hot_log "installing $(grep '^version=' "$MODPATH/module.prop" 2>/dev/null | head -1)"
 if [ -f "$MODPATH/adbhide_kmod.ko" ]; then
+    printf 'boot_id=%s\nversion=%s\ntime=%s\n' "$(cat /proc/sys/kernel/random/boot_id 2>/dev/null)" "$(grep '^version=' "$MODPATH/module.prop" 2>/dev/null | head -1 | cut -d= -f2-)" "$(date '+%Y-%m-%d %H:%M:%S')" > /data/adb/adbhide/kmod_pending
     if rmmod adbhide_kmod 2>/dev/null; then
         hot_log "rmmod ok"
     elif [ -x /data/adb/ksu/bin/busybox ] && /data/adb/ksu/bin/busybox rmmod adbhide_kmod 2>/dev/null; then
@@ -82,8 +84,10 @@ if [ -f "$MODPATH/adbhide_kmod.ko" ]; then
     if [ "$_rc" = 0 ]; then
         ui_print "NO REBOOT REQUIRED."
     else
+        rm -f /data/adb/adbhide/kmod_pending
         ui_print "KERNEL MODULE LOAD FAILED. PLEASE CONTACT THE MODULE AUTHOR."
     fi
 else
+    rm -f /data/adb/adbhide/kmod_pending
     ui_print "KERNEL MODULE LOAD FAILED. PLEASE CONTACT THE MODULE AUTHOR."
 fi

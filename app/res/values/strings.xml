@@ -47,6 +47,7 @@
     <string name="update_detail_title">可更新的组件</string>
     <string name="ok">知道了</string>
     <string name="banner_su">su 不可用，请先在 KernelSU 中授权 AdbHide</string>
+    <string name="banner_panic">疑似Adbhide内核模块不兼容导致设备崩溃，Adbhide已被临时禁用，请联系模块作者。如果你确认是别的问题导致的崩溃则可忽略此异常。重启会尝试加载模块</string>
     <string name="banner_kmod">内核模块未加载，部分隐藏不会生效</string>
     <string name="banner_zygisk">Zygisk 模块未加载，部分隐藏不会生效</string>
     <string name="picker_title">选择要隐藏的应用</string>

@@ -47,6 +47,7 @@
     <string name="update_detail_title">Available updates</string>
     <string name="ok">OK</string>
     <string name="banner_su">su unavailable, grant root to AdbHide in KernelSU</string>
+    <string name="banner_panic">Adbhide kernel module may be incompatible and crashed the device. Adbhide has been temporarily disabled. Please contact the module author. If you are sure the crash was caused by another issue, you can ignore this warning. Rebooting will try loading the module again.</string>
     <string name="banner_kmod">Kernel module not loaded, some hiding is off</string>
     <string name="banner_zygisk">Zygisk module not loaded, some hiding is off</string>
     <string name="picker_title">Select apps to hide</string>
