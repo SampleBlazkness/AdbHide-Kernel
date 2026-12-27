@@ -6,7 +6,7 @@
 - `module/kmi/<KMI>/adbhide_kmod.ko`（7 个 KMI 的内核模块）
 - `module/*.sh`、`module/module.prop`（脚本与版本）
 
-`customize.sh` 在安装时用 `uname -r` 选出当前设备 KMI 的 `.ko` 放到模块根目录并删掉其余 `kmi/`，所以 all-KMI 包必须保留 `kmi/<KMI>/` 目录结构。
+`customize.sh` 在安装时用 `uname -r` 选出当前设备 KMI 的 `.ko` 放到模块根目录并删掉其余 `kmi/`，所以 all-KMI 包必须保留 `kmi/<KMI>/` 目录结构。`service.sh` 在开机和软重启时都会重载内核模块；`post-fs-data.sh` 已删除。
 
 ## 1. 构建 native（Zygisk）
 
@@ -59,7 +59,6 @@ module/
   module.prop
   customize.sh
   log.sh
-  post-fs-data.sh
   service.sh
   sync.sh
   rules.sh
@@ -82,10 +81,10 @@ module/
 
 ```python
 import os, stat, zipfile
-root, src, ver = os.getcwd(), "module", "v2.0.4"
+root, src, ver = os.getcwd(), "module", "v2.0.17"
 dst = os.path.join("dist", f"AdbHide-{ver}-all-kmi.zip")
 os.makedirs("dist", exist_ok=True)
-exec_names = {"customize.sh","log.sh","post-fs-data.sh","service.sh","sync.sh","rules.sh","port.sh","uninstall.sh"}
+exec_names = {"customize.sh","log.sh","service.sh","sync.sh","rules.sh","port.sh","uninstall.sh"}
 with zipfile.ZipFile(dst, "w", zipfile.ZIP_DEFLATED) as z:
     for dirpath, _, files in os.walk(src):
         for f in files:
@@ -104,7 +103,7 @@ print("packed", dst)
 - zip 内路径是相对 `module/` 的（`module.prop` 在 zip 根，不能套一层 `module/`）。
 - `.sh` 必须是 Unix 权限 `0755`，`module.prop`、`.so`、`.ko` 是 `0644`。
 - 文本文件用 LF 行尾（`.gitattributes` 已约束 `*.sh text eol=lf`）。
-- 版本号从 `module/module.prop` 的 `version` 取，当前 `v2.0.4` / `versionCode=104`。
+- 版本号从 `module/module.prop` 的 `version` 取，当前 `v2.0.17` / `versionCode=117`。
 
 ## 5. 管理器 APK（可选）
 

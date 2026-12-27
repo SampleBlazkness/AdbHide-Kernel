@@ -6,51 +6,53 @@ It is recommended to install [AltDusB](https://github.com/LSPosed/AltDusB) to ca
 
 > If the module does not work, please attach your root manager log when reporting.
 
-Three modules: a manager (an LSPosed module), a kernel module and a Zygisk module.
+There are two parts: a manager (an LSPosed module) and a combined module (kernel layer + Zygisk layer).
 
-1. **Manager (LSPosed) layer**: rewrites the developer options, USB debugging and wireless debugging values that apps read into "disabled", system-wide (the spoofing can be switched on and off). If the manager is not installed, or injection fails during boot, the kernel module and the Zygisk module stop working with it.
+1. **Manager (LSPosed) layer**: rewrites the developer options, USB debugging and wireless debugging values that apps read into "disabled", system-wide (the spoofing can be switched on and off). If the manager is not installed, or injection fails during boot, the kernel layer and the Zygisk layer stop working with it.
 2. **Kernel layer**: hides adbd's socket, listening port, `/proc/net` entries and properties from the apps on the list.
 3. **Zygisk layer**: replaces the property memory mapping inside target processes, covering apps that bypass the Java layer and read the property file directly.
 
 ## Full installation
 
-1. Run `uname -r`, pick the kernel module from the table below and install it in your root manager.
-2. Install `AdbHide-native-v*.zip`.
-3. Install `AdbHide-*.apk`, grant root in your root manager, enable AdbHide in LSPosed and tick "System framework" in its scope (the recommended scope already includes it, ticked by default).
-4. Reboot.
-5. Open AdbHide, tap "Manage apps", tick the apps you want to hide, then save; it takes effect immediately.
+1. Flash `AdbHide-v*-all-kmi.zip` in your root manager. The module selects the `.ko` for the current kernel from `uname -r`, then hot-loads the kernel module immediately after installation; no reboot is required.
+2. Install `AdbHide-*.apk`, grant root in your root manager, enable AdbHide in LSPosed and tick "System framework" in its scope (the recommended scope already includes it, ticked by default).
+3. Reboot once after enabling the LSPosed scope for the first time.
+4. Open AdbHide, tap "Manage apps", tick the apps you want to hide, then save; it takes effect immediately.
 
-> Steps 1, 2 and 3 can be done in any order.
+> Installing/updating the module supports hot-reload, so later updates usually need no reboot; the kernel module can also be refreshed by a soft reboot.
 > Installing only the manager, to spoof system settings and nothing else, out of fear of bricking the device, is not recommended: other modules already do more at the pure LSPosed level, for example DuckUSB and 「我不是开发者」. But in my testing, neither of them passes Duck Detector.
 
-| Kernel version (`uname -r`) | Kernel module to install                  |
-| --------------------------- | ----------------------------------------- |
-| `5.10.x-android12-*`        | `AdbHide-kmod-v1.3.14-android12-5.10.zip` |
-| `5.10.x-android13-*`        | `AdbHide-kmod-v1.3.14-android13-5.10.zip` |
-| `5.15.x-android13-*`        | `AdbHide-kmod-v1.3.14-android13-5.15.zip` |
-| `5.15.x-android14-*`        | `AdbHide-kmod-v1.3.14-android14-5.15.zip` |
-| `6.1.x-android14-*`         | `AdbHide-kmod-v1.3.14-android14-6.1.zip`  |
-| `6.6.x-android15-*`         | `AdbHide-kmod-v1.3.14-android15-6.6.zip`  |
-| `6.12.x-android16-*`        | `AdbHide-kmod-v1.3.14-android16-6.12.zip` |
+The module zip already contains all 7 KMIs; no manual selection is needed. The table below is only for checking whether your kernel is supported:
 
-Pick the module by kernel version, not by Android version. The first launch writes the default blacklist (Duck Detector, AdbHide Detector).
+| Kernel version (`uname -r`) | KMI |
+| --------------------------- | --- |
+| `5.10.x-android12-*`        | `android12-5.10` |
+| `5.10.x-android13-*`        | `android13-5.10` |
+| `5.15.x-android13-*`        | `android13-5.15` |
+| `5.15.x-android14-*`        | `android14-5.15` |
+| `6.1.x-android14-*`         | `android14-6.1` |
+| `6.6.x-android15-*`         | `android15-6.6` |
+| `6.12.x-android16-*`        | `android16-6.12` |
+
+The first launch writes the default blacklist (Duck Detector, AdbHide Detector).
 
 ## Risk
 
 A kernel crash, or a kernel that does not match, can brick the device. Make sure you are able to unbrick it and have backed up the stock `boot.img` before installing.
 
+Abnormal-reboot protection: if the previous boot did not end normally (the kernel module is suspected of crashing), the kernel module, LSP injection and Zygisk layer are temporarily disabled for this boot, and a red warning is shown at the top of the manager. Rebooting again retries loading. This protection does not replace backups or unbricking capability.
+
 Suggested recovery order:
 
 1. Hold Volume Down while booting (on KernelSU this enters) safe mode, which disables every module automatically.
 
-2. If the system boots, disable the modules and reboot:
+2. If the system boots, disable the module and reboot:
 
    ```bash
-   su -c 'touch /data/adb/modules/adbhide_kmod/disable'
-   su -c 'touch /data/adb/modules/adbhide_native/disable'
+   su -c 'touch /data/adb/modules/adbhide/disable'
    ```
 
-3. Recovery or Fastboot: delete the module directories, or flash back the stock `boot` image.
+3. Recovery or Fastboot: delete the module directory, or flash back the stock `boot` image.
 
 4. If none of that works: 9008, or after-sales service.
 
@@ -61,12 +63,17 @@ Suggested recovery order:
 
 > Apps may need a restart to pick up hiding changes.
 
-- Confirming it works: the three (possibly present) banners at the top report the status of root, the kernel module and the Zygisk module; the "System settings" card shows whether the LSPosed layer is active. There are a few more hints at the bottom.
-- Uninstalling: remove the manager (LSPosed module), uninstall both modules, reboot.
+- Confirming it works: the banners at the top report the status of root, the kernel module, the Zygisk module and abnormal-reboot protection; the "System settings" card shows whether the LSPosed layer is active. There are a few more hints at the bottom.
+- Checking for updates: "Check for updates" at the top right reads `update.json` from the repository. When an update is available the button becomes "View"; tapping it opens download links for `AdbHide.apk` and `AdbHide.zip`, with a changelog button at the bottom (opens the Chinese or English changelog according to the system language).
+- Uninstalling: remove the manager (LSPosed module), uninstall the AdbHide module, reboot.
 
 ## Detector
 
 `AdbHide Detector` (`com.blazkness.adbhidedetector`) verifies whether wireless debugging hiding works. In testing, 1.4.0 and earlier fail the check; 1.4.15 passes.
+
+## Changelog
+
+[简体中文](CHANGELOG.md) | [English](CHANGELOG.en.md)
 
 ## Known limitations
 
@@ -86,7 +93,7 @@ su -c 'cat /sys/module/adbhide_kmod/parameters/adb_port'  # the port currently f
 
 ## Build
 
-The three modules are built independently.
+The manager, kernel module and Zygisk native library are all maintained in this repository; the release artifacts are the all-KMI module zip and the APK.
 
 **Kernel module**: needs the kernel sources for the target KMI, or a DDK image:
 
@@ -96,14 +103,16 @@ make -C kmod strip KERNEL_SRC=/opt/ddk/kdir/android15-6.6
 
 The output is `kmod/adbhide_kmod.ko`. CI uses `ghcr.io/ylarod/ddk-min:android<version>-<KMI>` to cover 7 KMIs; see `.github/workflows/build.yml`.
 
-**Zygisk module**: NDK r27c or newer; packaging needs python3:
-
 See [BUILDING.md](BUILDING.md) for the full 7-KMI + native packaging steps.
+
+**Zygisk layer**: NDK r27c or newer; packaging needs python3:
 
 ```bash
 export ANDROID_NDK_HOME=/path/to/android-ndk
 tools/build-native.sh
 ```
+
+The output is `build/native/zygisk/arm64-v8a.so`; copy it to `module/zygisk/arm64-v8a.so` before packaging the module.
 
 **Manager APK**: JDK 17 or newer:
 

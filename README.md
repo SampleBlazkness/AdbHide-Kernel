@@ -6,38 +6,41 @@
 
 > 如果模块不工作，请附上你的 root 管理器日志反馈。
 
-分为管理器（LSPosed 模块）、内核模块、Zygisk 模块共三个模块。
+分为管理器（LSPosed 模块）和一个合并模块（内核层 + Zygisk 层）。
 
-1. **管理器（LSPosed）层**：把应用读到的开发者模式、USB 调试、无线调试的设置值改写成未启用，全局生效（支持选择启用/关闭）。管理器未安装或开机注入失败时，内核模块和 Zygisk 模块随之失效。
+1. **管理器（LSPosed）层**：把应用读到的开发者模式、USB 调试、无线调试的设置值改写成未启用，全局生效（支持选择启用/关闭）。管理器未安装或开机注入失败时，内核层和 Zygisk 层随之失效。
 2. **内核层**：对名单内的应用隐藏 adbd 的 socket、监听端口、`/proc/net` 记录与属性。
 3. **Zygisk 层**：在目标进程内替换属性内存映射，覆盖绕过 Java 层直接读属性文件的应用。
 
 ## 完整安装
 
-1. 执行 `uname -r`，按下表选择内核模块，在 Root 管理器里安装。
-2. 安装 `AdbHide-native-v*.zip`。
-3. 安装 `AdbHide-*.apk`，在 Root 管理器里授予 root，在 LSPosed 里启用 AdbHide，作用域勾选「系统框架」（推荐作用域已包含它，默认勾选）。
-4. 重启。
-5. 打开 AdbHide，点「管理应用」，勾选要隐藏的应用，保存即生效。
+1. 在 Root 管理器里刷入 `AdbHide-v*-all-kmi.zip`。模块会按 `uname -r` 自动选择当前内核对应的 `.ko`，安装完成后立即热加载内核模块，无需重启。
+2. 安装 `AdbHide-*.apk`，在 Root 管理器里授予 root，在 LSPosed 里启用 AdbHide，作用域勾选「系统框架」（推荐作用域已包含它，默认勾选）。
+3. 首次启用 LSPosed 作用域后重启一次。
+4. 打开 AdbHide，点「管理应用」，勾选要隐藏的应用，保存即生效。
 
-> 1、2、3 步顺序没有要求。
-> 如果你害怕变砖而只安装管理器来实现仅伪造系统设置，这是不推荐的行为，因为有别的模块在纯 LSPosed 层面上做了更多的功能，例如 DuckUSB、「我不是开发者」。但是经我测试，他们无法通过 Duck 检测。
+> 安装/更新模块支持热重载，后续通常无需重启；内核模块也可以通过软重启刷新。
+> 如果你害怕变砖而只安装管理器来实现仅伪造系统设置，这是不推荐的行为，因为有别的模块在纯 LSPosed 层面上做了更多的功能，例如 DuckUSB、「我不是开发者」。但是经我测试，它们无法通过 Duck 检测。
 
-| 内核版本（`uname -r`） | 要安装的内核模块名称                      |
-| ---------------------- | ----------------------------------------- |
-| `5.10.x-android12-*`   | `AdbHide-kmod-v1.3.16-android12-5.10.zip` |
-| `5.10.x-android13-*`   | `AdbHide-kmod-v1.3.16-android13-5.10.zip` |
-| `5.15.x-android13-*`   | `AdbHide-kmod-v1.3.16-android13-5.15.zip` |
-| `5.15.x-android14-*`   | `AdbHide-kmod-v1.3.16-android14-5.15.zip` |
-| `6.1.x-android14-*`    | `AdbHide-kmod-v1.3.16-android14-6.1.zip`  |
-| `6.6.x-android15-*`    | `AdbHide-kmod-v1.3.16-android15-6.6.zip`  |
-| `6.12.x-android16-*`   | `AdbHide-kmod-v1.3.16-android16-6.12.zip` |
+模块包已包含全部 7 个 KMI，不需要手动选择，下表用于确认内核是否受支持：
 
-按照内核版本选择刷入的模块，而不是按照安卓版本选择。首次打开应用写入默认黑名单（Duck Detector、AdbHide Detector）。
+| 内核版本（`uname -r`） | KMI |
+| ---------------------- | --- |
+| `5.10.x-android12-*`   | `android12-5.10` |
+| `5.10.x-android13-*`   | `android13-5.10` |
+| `5.15.x-android13-*`   | `android13-5.15` |
+| `5.15.x-android14-*`   | `android14-5.15` |
+| `6.1.x-android14-*`    | `android14-6.1` |
+| `6.6.x-android15-*`    | `android15-6.6` |
+| `6.12.x-android16-*`   | `android16-6.12` |
+
+首次打开应用写入默认黑名单（Duck Detector、AdbHide Detector）。
 
 ## 风险
 
 存在内核崩溃或内核不匹配导致变砖的风险。安装前请确保你有救砖能力并备份原厂 `boot.img`。
+
+异常重启保护：如果上次启动没有正常结束（疑似内核模块导致崩溃），本次启动会自动临时禁用内核模块、LSP 注入和 Zygisk 层，并在管理器顶部显示红色提示；再次重启会重试加载。保护机制不能替代备份和救砖能力。
 
 可参考的救砖顺序：
 
@@ -46,8 +49,7 @@
 2. 能进系统时禁用模块后重启：
 
    ```bash
-   su -c 'touch /data/adb/modules/adbhide_kmod/disable'
-   su -c 'touch /data/adb/modules/adbhide_native/disable'
+   su -c 'touch /data/adb/modules/adbhide/disable'
    ```
 
 3. Recovery 或 Fastboot：删除模块目录或刷回原厂 `boot` 镜像。
@@ -61,12 +63,17 @@
 
 > 应用可能需要重启以适配隐藏更改。
 
-- 确认生效：顶部三条（可能出现的）横幅分别提示 root、内核模块、Zygisk 模块的状态；「系统设置」卡片显示 LSPosed 层是否生效。底部也有一些提示。
-- 卸载：删除管理器（LSPosed 模块），卸载两个模块，重启。
+- 确认生效：顶部横幅会提示 root、内核模块、Zygisk 模块以及异常重启保护的状态；「系统设置」卡片显示 LSPosed 层是否生效。底部也有一些提示。
+- 检查更新：右上角「检查更新」会读取仓库中的 `update.json`；有更新时按钮变为「查看」，点开可分别下载 `AdbHide.apk` 和 `AdbHide.zip`，底部可查看更新日志（按系统语言打开中文或英文版本）。
+- 卸载：删除管理器（LSPosed 模块），卸载 AdbHide 模块，重启。
 
 ## 检测工具
 
 `AdbHide Detector`（`com.blazkness.adbhidedetector`）用于验证无线调试隐藏是否生效。实测 1.4.0 及更早的版本无法通过检测，1.4.15 可以通过。
+
+## 更新日志
+
+[简体中文](CHANGELOG.md) | [English](CHANGELOG.en.md)
 
 ## 已知限制
 
@@ -86,7 +93,7 @@ su -c 'cat /sys/module/adbhide_kmod/parameters/adb_port'  # 当前跟随的端�
 
 ## 构建
 
-三个模块各自独立构建。
+管理器、内核模块和 Zygisk native 都在同一个仓库中维护，发布产物是 all-KMI 模块 zip 和 APK。
 
 **内核模块**：需要目标 KMI 的内核源码，或使用 DDK 镜像：
 
@@ -98,12 +105,14 @@ make -C kmod strip KERNEL_SRC=/opt/ddk/kdir/android15-6.6
 
 完整的 7 个 KMI + native 封装/打包步骤见 [BUILDING.md](BUILDING.md)。
 
-**Zygisk 模块**：NDK r27c 或更新，打包需要 python3：
+**Zygisk 层**：NDK r27c 或更新，打包需要 python3：
 
 ```bash
 export ANDROID_NDK_HOME=/path/to/android-ndk
 tools/build-native.sh
 ```
+
+产物为 `build/native/zygisk/arm64-v8a.so`，复制到 `module/zygisk/arm64-v8a.so` 后再打包模块。
 
 **管理器 APK**：JDK 17 或更新：
 
