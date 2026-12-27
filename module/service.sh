@@ -132,6 +132,9 @@ sh "$MODDIR/sync.sh"
             adb_log portwatch "adb port changed -> $NOW"
             sh "$MODDIR/rules.sh"
         fi
+        if [ -f "$MODDIR/disable" ] || [ -f "$MODDIR/remove" ]; then
+            rm -f "$PENDING"
+        fi
         sleep 30
     done
 ) &
