@@ -62,7 +62,7 @@ Suggested recovery order (if the protection mechanism does not work):
 
 > Apps may need a restart to pick up hiding changes.
 
-- Confirming it works: the banners at the top report the status of root, the kernel module, the Zygisk module and abnormal-reboot protection; the "System settings" card shows whether the LSPosed layer is active. There are a few more hints at the bottom.
+- Confirming it works: the banners at the top report the status of root, the kernel module, the Zygisk module and abnormal-reboot protection; the "System settings" card shows whether the LSPosed layer is active.
 - Checking for updates: "Check for updates" at the top right reads `update.json` from the repository. When an update is available the button becomes "View"; tapping it opens download links for `AdbHide.apk` and `AdbHide.zip`, with a changelog button at the bottom (opens the Chinese or English changelog according to the system language).
 - Uninstalling: remove the manager (LSPosed module), uninstall the AdbHide module, reboot.
 
