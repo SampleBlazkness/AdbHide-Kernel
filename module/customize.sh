@@ -83,7 +83,6 @@ if [ -f "$MODPATH/adbhide_kmod.ko" ]; then
     fi
     if [ "$_rc" = 0 ]; then
         MODULE_HOT_INSTALL_REQUEST=true
-        ui_print "NO REBOOT REQUIRED."
     else
         rm -f /data/adb/adbhide/kmod_pending
         ui_print "KERNEL MODULE LOAD FAILED. PLEASE CONTACT THE MODULE AUTHOR."
