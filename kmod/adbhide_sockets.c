@@ -64,6 +64,7 @@ static bool sock_name_is(const char *s, size_t len)
 	return false;
 }
 
+#if ADBHIDE_VFS_STATX_TAKES_FILENAME
 static bool sock_path_is(const char *path)
 {
 	char want[32];
@@ -78,6 +79,7 @@ static bool sock_path_is(const char *path)
 	}
 	return false;
 }
+#endif
 
 static bool inode_is_sock(struct inode *inode)
 {
