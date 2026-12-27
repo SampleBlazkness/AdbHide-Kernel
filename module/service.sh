@@ -16,14 +16,12 @@ adb_log service "kmod reload ($KO)"
 if [ ! -f "$KO" ]; then
 	adb_log service "kmod: ko missing $KO"
 else
-	if [ -r /proc/adbhide_kmod ]; then
-		if rmmod adbhide_kmod 2>/dev/null; then
-			adb_log service "kmod: rmmod ok"
-		elif [ -x /data/adb/ksu/bin/busybox ] && /data/adb/ksu/bin/busybox rmmod adbhide_kmod 2>/dev/null; then
-			adb_log service "kmod: rmmod ok (busybox)"
-		else
-			adb_log service "kmod: rmmod failed"
-		fi
+	if rmmod adbhide_kmod 2>/dev/null; then
+		adb_log service "kmod: rmmod ok"
+	elif [ -x /data/adb/ksu/bin/busybox ] && /data/adb/ksu/bin/busybox rmmod adbhide_kmod 2>/dev/null; then
+		adb_log service "kmod: rmmod ok (busybox)"
+	else
+		adb_log service "kmod: rmmod skipped (not loaded)"
 	fi
 	_list=""
 	for _src in /data/adb/adbhide/uids.txt /data/adb/adbhide/uids.last; do
