@@ -20,3 +20,8 @@ ci/
 local.properties
 .gradle/
 .ci/
+
+# update manifest downloads
+!/download/
+!/download/*.apk
+!/download/*.zip
