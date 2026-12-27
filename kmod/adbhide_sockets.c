@@ -154,9 +154,12 @@ static bool socket_adbd_path(struct path *path)
 		       path->dentry->d_parent->d_name.len, "socket");
 }
 
-/* 5.19+: vfs_statx(dfd, struct filename *filename, ...) */
+/* 6.1+: vfs_statx(dfd, struct filename *filename, ...).  On 5.10/5.15
+ * filename is a user pointer, so vfs_getattr (arg 0 is struct path *) is the
+ * only safe stat hook there. */
 static int vfs_statx_entry(struct kretprobe_instance *ri, struct pt_regs *regs)
 {
+#if ADBHIDE_VFS_STATX_TAKES_FILENAME
 	struct stat_data *d = (struct stat_data *)ri->data;
 	struct filename *fn;
 
@@ -172,6 +175,7 @@ static int vfs_statx_entry(struct kretprobe_instance *ri, struct pt_regs *regs)
 	if (!sock_path_is(fn->name))
 		return 0;
 	d->hit = true;
+#endif
 	return 0;
 }
 
@@ -233,13 +237,9 @@ static int inode_permission_entry(struct kretprobe_instance *ri,
 				  struct pt_regs *regs)
 {
 	struct perm_data *d = (struct perm_data *)ri->data;
-#if LINUX_VERSION_CODE >= KERNEL_VERSION(5, 12, 0)
-	/* idmapped mounts: inode_permission(mnt_userns, inode, mask) */
-	struct inode *inode = (struct inode *)regs_get_kernel_argument(regs, 1);
-#else
-	/* 5.10 and older: inode_permission(inode, mask) */
-	struct inode *inode = (struct inode *)regs_get_kernel_argument(regs, 0);
-#endif
+	/* 5.10: inode_permission(inode, mask); 5.12+: (idmap, inode, mask). */
+	struct inode *inode = (struct inode *)regs_get_kernel_argument(
+		regs, ADBHIDE_PERM_INODE_ARG);
 
 	d->hit = false;
 	if (!inode)
@@ -683,7 +683,12 @@ int adbhide_sockets_init(void)
 		pr_warn("adbhide_kmod: vfs_open probe failed: %d\n", r);
 		sock_active = false;
 	}
+#if ADBHIDE_VFS_STATX_TAKES_FILENAME
 	r = register_kretprobe(&vfs_statx_krp);
+#else
+	/* 5.10/5.15: vfs_statx takes a user filename pointer; use vfs_getattr. */
+	r = -EOPNOTSUPP;
+#endif
 	if (r) {
 		/* Some 6.12 GKI builds ship without vfs_statx in kallsyms. */
 		int r2 = register_kretprobe(&vfs_getattr_krp);

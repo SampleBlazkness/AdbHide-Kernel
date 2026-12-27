@@ -8,11 +8,36 @@
 #include <linux/sched.h>
 
 /*
- * Kernel API compatibility for the KMI range this module is built for
- * (5.10 .. 6.12). kmap_local_page()/kunmap_local() arrived in 5.11 and
- * vm_flags_set() in 6.3.
+ * Kernel API compatibility matrix, checked against the ACK branches for every
+ * supported KMI (android12-5.10 .. android16-6.12) and the OnePlus PGZ110
+ * 5.10.236 vendor tree:
+ *
+ *   5.10            inode_permission(inode, mask)
+ *                   vfs_statx(dfd, const char __user *filename, ...)
+ *                   kmap()/kunmap(); no vm_flags_set()
+ *   5.12+           inode_permission(idmap, inode, mask) -> inode is arg 1
+ *   5.11+           kmap_local_page()/kunmap_local()
+ *   6.1+            vfs_statx(dfd, struct filename *filename, ...)
+ *                   vm_flags_set()
+ *   6.6/6.12        mnt_userns renamed to mnt_idmap; still arg 0, inode arg 1
+ *
+ * Keep version decisions here; callers use the ADBHIDE_* feature macros.
  */
-#if LINUX_VERSION_CODE >= KERNEL_VERSION(5, 11, 0)
+#define ADBHIDE_KVER_GE(a, b, c) \
+	(LINUX_VERSION_CODE >= KERNEL_VERSION(a, b, c))
+
+#define ADBHIDE_HAS_KMAP_LOCAL_PAGE ADBHIDE_KVER_GE(5, 11, 0)
+#define ADBHIDE_HAS_VM_FLAGS_SET ADBHIDE_KVER_GE(6, 1, 0)
+#define ADBHIDE_VFS_STATX_TAKES_FILENAME ADBHIDE_KVER_GE(6, 1, 0)
+
+#if ADBHIDE_KVER_GE(5, 12, 0)
+#define ADBHIDE_PERM_INODE_ARG 1
+#else
+#define ADBHIDE_PERM_INODE_ARG 0
+#endif
+
+/* 5.10..6.12: kmap_local_page()/kunmap_local() arrived in 5.11. */
+#if ADBHIDE_HAS_KMAP_LOCAL_PAGE
 #define adbhide_kmap_local(page) kmap_local_page(page)
 #define adbhide_kunmap_local(addr) kunmap_local(addr)
 #else
@@ -21,7 +46,7 @@
 #endif
 
 /* Android 6.1 GKI backports the const vm_flags API together with vm_flags_set(). */
-#if LINUX_VERSION_CODE >= KERNEL_VERSION(6, 1, 0)
+#if ADBHIDE_HAS_VM_FLAGS_SET
 #define adbhide_vm_flags_set(vma, flags) vm_flags_set(vma, flags)
 #else
 #define adbhide_vm_flags_set(vma, flags) ((vma)->vm_flags |= (flags))
