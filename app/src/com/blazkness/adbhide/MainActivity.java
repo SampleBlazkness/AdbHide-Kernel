@@ -79,13 +79,29 @@ public class MainActivity extends Activity {
     };
 
     private static final String PROPS = "/data/system/adbhide.props";
+    private static final String UPDATE_URL =
+            "https://raw.githubusercontent.com/SampleBlazkness/AdbHide-Kernel/main/update.json";
+    private static final String UPDATE_URL_FALLBACK =
+            "https://cdn.jsdelivr.net/gh/SampleBlazkness/AdbHide-Kernel@main/update.json";
+    private static final String CHANGELOG_URL =
+            "https://github.com/SampleBlazkness/AdbHide-Kernel/blob/main/CHANGELOG.md";
 
     private LinearLayout body;
     private TextView tvSysState;
     private TextView tvReads;
     private TextView tvUpdate;
     private String updateText = "";
-    private String updateDetail = "";
+    private boolean updateAvailable;
+    private boolean updateApk;
+    private boolean updateZip;
+    private String updateAppVer = "";
+    private String updateModVer = "";
+    private String updateApkVer = "";
+    private String updateZipVer = "";
+    private String updateApkUrl = "";
+    private String updateZipUrl = "";
+    private String updateChangelogUrl = "";
+    private TextView tvUpdateAction;
     private LinearLayout bannerBox;
 
     private final java.util.Map<String, String> pending = new java.util.HashMap<String, String>();
@@ -326,27 +342,26 @@ public class MainActivity extends Activity {
         tvUpdate.setOnClickListener(new View.OnClickListener() {
             @Override
             public void onClick(View v) {
-                if (updateDetail == null || updateDetail.isEmpty()) {
-                    return;
+                if (updateAvailable) {
+                    showUpdateDialog();
                 }
-                new android.app.AlertDialog.Builder(MainActivity.this)
-                        .setTitle(getString(R.string.update_detail_title))
-                        .setMessage(updateDetail)
-                        .setPositiveButton(getString(R.string.ok), null)
-                        .show();
             }
         });
         updRow.addView(tvUpdate, new LinearLayout.LayoutParams(0,
                 LinearLayout.LayoutParams.WRAP_CONTENT, 1f));
-        TextView checkBtn = Ui.text(this, getString(R.string.check_update), 13, Ui.ACCENT);
-        checkBtn.setPadding(dp(10), dp(6), dp(2), dp(6));
-        checkBtn.setOnClickListener(new View.OnClickListener() {
+        tvUpdateAction = Ui.text(this, getString(R.string.check_update), 13, Ui.ACCENT);
+        tvUpdateAction.setPadding(dp(10), dp(6), dp(2), dp(6));
+        tvUpdateAction.setOnClickListener(new View.OnClickListener() {
             @Override
             public void onClick(View v) {
-                checkUpdates();
+                if (updateAvailable) {
+                    showUpdateDialog();
+                } else {
+                    checkUpdates();
+                }
             }
         });
-        updRow.addView(checkBtn);
+        updRow.addView(tvUpdateAction);
         body.addView(updRow);
 
         bannerBox = new LinearLayout(this);
@@ -398,6 +413,91 @@ public class MainActivity extends Activity {
         box.addView(ok, lp);
 
         dialog.setContentView(box);
+        dialog.show();
+        android.view.Window w = dialog.getWindow();
+        if (w != null) {
+            w.setBackgroundDrawable(new android.graphics.drawable.ColorDrawable(0x00000000));
+            w.setLayout((int) (getResources().getDisplayMetrics().widthPixels * 0.9f),
+                    LinearLayout.LayoutParams.WRAP_CONTENT);
+        }
+    }
+
+    private void openUrl(String url) {
+        if (url == null || url.isEmpty()) {
+            return;
+        }
+        try {
+            startActivity(new Intent(Intent.ACTION_VIEW, android.net.Uri.parse(url)));
+        } catch (Throwable ignored) {
+        }
+    }
+
+    private void syncUpdateButton() {
+        if (tvUpdateAction != null) {
+            tvUpdateAction.setText(getString(updateAvailable
+                    ? R.string.update_view : R.string.check_update));
+        }
+    }
+
+    private void showUpdateDialog() {
+        final android.app.Dialog dialog = new android.app.Dialog(this);
+        LinearLayout box = new LinearLayout(this);
+        box.setOrientation(LinearLayout.VERTICAL);
+        box.setBackground(Ui.bg(Ui.CARD, 20, this));
+        int pad = dp(20);
+        box.setPadding(pad, pad, pad, pad);
+
+        TextView title = Ui.text(this, getString(R.string.update_detail_title), 17, Ui.INK);
+        title.setTypeface(Typeface.DEFAULT_BOLD);
+        box.addView(title);
+
+        if (updateApk) {
+            TextView t = Ui.text(this, getString(R.string.update_apk_item,
+                    updateAppVer, updateApkVer), 14, Ui.INK);
+            t.setPadding(0, dp(12), 0, dp(2));
+            box.addView(t);
+            TextView dl = Ui.text(this, getString(R.string.update_download_apk), 14, Ui.ACCENT);
+            dl.setPadding(0, dp(2), 0, dp(6));
+            dl.setOnClickListener(new View.OnClickListener() {
+                @Override
+                public void onClick(View v) {
+                    openUrl(updateApkUrl);
+                }
+            });
+            box.addView(dl);
+        }
+        if (updateZip) {
+            TextView t = Ui.text(this, getString(R.string.update_zip_item,
+                    updateModVer, updateZipVer), 14, Ui.INK);
+            t.setPadding(0, dp(12), 0, dp(2));
+            box.addView(t);
+            TextView dl = Ui.text(this, getString(R.string.update_download_zip), 14, Ui.ACCENT);
+            dl.setPadding(0, dp(2), 0, dp(6));
+            dl.setOnClickListener(new View.OnClickListener() {
+                @Override
+                public void onClick(View v) {
+                    openUrl(updateZipUrl);
+                }
+            });
+            box.addView(dl);
+        }
+
+        // Always the bottom-most control in the update dialog.
+        TextView changelog = Ui.action(this, getString(R.string.update_changelog), true);
+        LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(
+                LinearLayout.LayoutParams.MATCH_PARENT,
+                LinearLayout.LayoutParams.WRAP_CONTENT);
+        lp.topMargin = dp(14);
+        changelog.setOnClickListener(new View.OnClickListener() {
+            @Override
+            public void onClick(View v) {
+                openUrl(updateChangelogUrl.isEmpty() ? CHANGELOG_URL : updateChangelogUrl);
+            }
+        });
+        box.addView(changelog, lp);
+
+        dialog.setContentView(box);
+        dialog.setCanceledOnTouchOutside(true);
         dialog.show();
         android.view.Window w = dialog.getWindow();
         if (w != null) {
@@ -1160,9 +1260,11 @@ public class MainActivity extends Activity {
 
     private String httpGet(String url) throws Exception {
         java.net.HttpURLConnection c = (java.net.HttpURLConnection) new java.net.URL(url).openConnection();
-        c.setConnectTimeout(8000);
-        c.setReadTimeout(8000);
-        c.setRequestProperty("Accept", "application/vnd.github+json");
+        c.setConnectTimeout(10000);
+        c.setReadTimeout(10000);
+        c.setRequestProperty("Accept", "application/json");
+        c.setRequestProperty("User-Agent", "AdbHide");
+        c.setRequestProperty("Cache-Control", "no-cache");
         StringBuilder sb = new StringBuilder();
         BufferedReader r = new BufferedReader(new InputStreamReader(c.getInputStream()));
         String line;
@@ -1172,6 +1274,22 @@ public class MainActivity extends Activity {
         r.close();
         c.disconnect();
         return sb.toString();
+    }
+
+    private JSONObject fetchUpdateJson() throws Exception {
+        Exception last = null;
+        String[] urls = new String[]{UPDATE_URL, UPDATE_URL_FALLBACK};
+        for (int i = 0; i < urls.length; i++) {
+            try {
+                JSONObject o = new JSONObject(httpGet(urls[i]));
+                if (o.optJSONObject("apk") != null || o.optJSONObject("zip") != null) {
+                    return o;
+                }
+            } catch (Exception e) {
+                last = e;
+            }
+        }
+        throw last != null ? last : new Exception("update.json is empty");
     }
 
     private String between(String s, String a, String b) {
@@ -1205,62 +1323,70 @@ public class MainActivity extends Activity {
             return;
         }
         updateText = getString(R.string.update_checking);
-        if (tvUpdate != null) {
-            tvUpdate.setText(updateText);
-        }
+        tvUpdate.setText(updateText);
         new Thread(new Runnable() {
             @Override
             public void run() {
                 String out;
+                boolean appNew = false;
+                boolean zipNew = false;
+                final String appVer = appVersion();
+                String modVer = "";
+                String latestApk = "";
+                String latestZip = "";
+                String apkUrl = "";
+                String zipUrl = "";
+                String changelog = "";
                 try {
-                    String appVer = appVersion();
-                    String kVer = moduleVersion("/data/adb/modules/adbhide_kmod/module.prop");
-                    String nVer = moduleVersion("/data/adb/modules/adbhide_native/module.prop");
-                    JSONObject o = new JSONObject(httpGet(
-                            "https://api.github.com/repos/SampleBlazkness/AdbHide-Kernel/releases/latest"));
-                    String tag = o.optString("tag_name", "").replace("v", "");
-                    String kLatest = "";
-                    String nLatest = "";
-                    JSONArray assets = o.optJSONArray("assets");
-                    if (assets != null) {
-                        for (int i = 0; i < assets.length(); i++) {
-                            String n = assets.getJSONObject(i).optString("name", "");
-                            if (n.contains("kmod-v")) {
-                                kLatest = between(n, "kmod-v", ".zip");
-                            }
-                            if (n.contains("native-v")) {
-                                nLatest = between(n, "native-v", ".zip");
-                            }
-                        }
-                    }
-                    StringBuilder sb = new StringBuilder();
-                    StringBuilder detail = new StringBuilder();
-                    int hits = 0;
-                    if (isNewer(tag, appVer)) {
-                        hits++;
-                        detail.append(getString(R.string.mod_app)).append(" ").append(appVer).append(" → ").append(tag).append("\n");
-                    }
-                    if (!kVer.isEmpty() && isNewer(kLatest, kVer)) {
-                        hits++;
-                        detail.append(getString(R.string.mod_kernel)).append(" ").append(kVer).append(" → ").append(kLatest).append("\n");
-                    }
-                    if (!nVer.isEmpty() && isNewer(nLatest, nVer)) {
-                        hits++;
-                        detail.append("Zygisk ").append(nVer).append(" → ").append(nLatest).append("\n");
-                    }
-                    updateDetail = detail.toString().trim();
-                    out = hits == 0 ? getString(R.string.update_latest) : getString(R.string.update_available, hits);
+                    JSONObject o = fetchUpdateJson();
+                    JSONObject apk = o.optJSONObject("apk");
+                    JSONObject zip = o.optJSONObject("zip");
+                    if (apk == null) apk = new JSONObject();
+                    if (zip == null) zip = new JSONObject();
+                    latestApk = stripV(apk.optString("version", ""));
+                    latestZip = stripV(zip.optString("version", ""));
+                    apkUrl = apk.optString("url", "");
+                    zipUrl = zip.optString("url", "");
+                    changelog = o.optString("changelog", "");
+                    modVer = stripV(moduleVersion("/data/adb/modules/adbhide/module.prop"));
+                    appNew = !latestApk.isEmpty() && isNewer(latestApk, appVer);
+                    zipNew = !latestZip.isEmpty()
+                            && (modVer.isEmpty() || isNewer(latestZip, modVer));
+                    out = (appNew || zipNew)
+                            ? getString(R.string.update_available)
+                            : getString(R.string.update_latest);
                 } catch (Throwable t) {
+                    appNew = false;
+                    zipNew = false;
                     out = getString(R.string.update_failed);
                 }
                 final String text = out;
+                final boolean fAppNew = appNew;
+                final boolean fZipNew = zipNew;
+                final String fModVer = modVer;
+                final String fLatestApk = latestApk;
+                final String fLatestZip = latestZip;
+                final String fApkUrl = apkUrl;
+                final String fZipUrl = zipUrl;
+                final String fChangelog = changelog;
                 runOnUiThread(new Runnable() {
                     @Override
                     public void run() {
+                        updateApk = fAppNew;
+                        updateZip = fZipNew;
+                        updateAvailable = fAppNew || fZipNew;
+                        updateAppVer = appVer;
+                        updateModVer = fModVer;
+                        updateApkVer = fLatestApk;
+                        updateZipVer = fLatestZip;
+                        updateApkUrl = fApkUrl;
+                        updateZipUrl = fZipUrl;
+                        updateChangelogUrl = fChangelog;
                         updateText = text;
                         if (tvUpdate != null) {
                             tvUpdate.setText(updateText);
                         }
+                        syncUpdateButton();
                     }
                 });
             }

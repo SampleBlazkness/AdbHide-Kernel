@@ -13,7 +13,7 @@
     <string name="reads_format">本应用读到的值：adb=%1$s dev=%2$s wifi=%3$s</string>
     <string name="title_kernel">指定应用隐藏</string>
     <string name="hide_info_title">隐藏说明</string>
-    <string name="apps_info">“系统设置”是全局的，大部分应用开启后即可通过检测。
+    <string name="apps_info">“系统设置”是全局的，开启后，大部分应用即可通过检测。
 
 “指定应用隐藏”针对检测更深入的应用，例如 Duck Detector</string>
     <string name="manage_apps">管理应用</string>
@@ -42,9 +42,15 @@
     <string name="update_idle">未检查更新</string>
     <string name="update_checking">检查中…</string>
     <string name="update_latest">已是最新</string>
-    <string name="update_available">有更新：%1$d 项</string>
+    <string name="update_available">有可用更新</string>
     <string name="update_failed">检查失败，请检查网络</string>
     <string name="update_detail_title">可更新的组件</string>
+    <string name="update_view">查看</string>
+    <string name="update_download_apk">下载 AdbHide.apk</string>
+    <string name="update_download_zip">下载 AdbHide.zip</string>
+    <string name="update_changelog">查看更新日志</string>
+    <string name="update_apk_item">AdbHide.apk  %1$s → %2$s</string>
+    <string name="update_zip_item">AdbHide 模块  %1$s → %2$s</string>
     <string name="ok">知道了</string>
     <string name="banner_su">su 不可用，请先在 KernelSU 中授权 AdbHide</string>
     <string name="banner_panic">疑似Adbhide内核模块不兼容导致设备崩溃，Adbhide已被临时禁用，请联系模块作者。如果你确认是别的问题导致的崩溃则可忽略此异常。重启会尝试加载模块</string>

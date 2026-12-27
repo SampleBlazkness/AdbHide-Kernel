@@ -13,7 +13,7 @@
     <string name="reads_format">Values read here: adb=%1$s dev=%2$s wifi=%3$s</string>
     <string name="title_kernel">Apps to hide</string>
     <string name="hide_info_title">How hiding works</string>
-    <string name="apps_info">"System settings" applies globally; enabling it is enough for most apps.
+    <string name="apps_info">"System settings" applies globally; once enabled, most apps will pass detection.
 
 "Apps to hide" is for apps that check deeper, such as Duck Detector</string>
     <string name="manage_apps">Manage apps</string>
@@ -42,9 +42,15 @@
     <string name="update_idle">Not checked yet</string>
     <string name="update_checking">Checking…</string>
     <string name="update_latest">Up to date</string>
-    <string name="update_available">%1$d update(s) available</string>
+    <string name="update_available">Update available</string>
     <string name="update_failed">Check failed, no network</string>
     <string name="update_detail_title">Available updates</string>
+    <string name="update_view">View</string>
+    <string name="update_download_apk">Download AdbHide.apk</string>
+    <string name="update_download_zip">Download AdbHide.zip</string>
+    <string name="update_changelog">View changelog</string>
+    <string name="update_apk_item">AdbHide.apk  %1$s → %2$s</string>
+    <string name="update_zip_item">AdbHide module  %1$s → %2$s</string>
     <string name="ok">OK</string>
     <string name="banner_su">su unavailable, grant root to AdbHide in KernelSU</string>
     <string name="banner_panic">Adbhide kernel module may be incompatible and crashed the device. Adbhide has been temporarily disabled. Please contact the module author. If you are sure the crash was caused by another issue, you can ignore this warning. Rebooting will try loading the module again.</string>
